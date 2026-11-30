@@ -1,0 +1,1195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<base target="_top">
+<script>
+/* Outside Google: when this page is hosted on a normal website (not script.google.com), it talks to the
+   Diamond Dawg app through its data doorway instead. No Google sign-in is sent, so people signed in to
+   several Google accounts don't get Google's "unable to open the file" error. Inside Google this does nothing. */
+(function () {
+  if (window.google && window.google.script) return;
+  var API_URL = 'https://script.google.com/macros/s/AKfycbyRsiXvy55nK4Y9vKw_K_EqsuZ_BXjZamy9EP88G-2aLy-0GqEaU6POhzgzhiVjDnAA/exec';
+  function runner(ok, fail) {
+    return new Proxy({}, { get: function (_, name) {
+      if (name === 'withSuccessHandler') return function (f) { return runner(f, fail); };
+      if (name === 'withFailureHandler') return function (f) { return runner(ok, f); };
+      return function () {
+        var args = Array.prototype.slice.call(arguments);
+        fetch(API_URL, { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: name, args: args }) })
+          .then(function (r) { return r.json(); })
+          .then(function (d) { if (d.ok) { if (ok) ok(d.result); } else if (fail) fail(new Error(d.error)); })
+          .catch(function () { if (fail) fail(new Error('Could not reach Diamond Dawg. Check your connection and try again.')); });
+      };
+    } });
+  }
+  window.google = { script: { run: runner(null, null) } };
+})();
+</script>
+<meta charset="utf-8">
+<title>Diamond Dawg</title>
+<link href="https://fonts.googleapis.com/css2?family=Oxanium:wght@500;700;800&family=Exo+2:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --night: #030504; --deep: #0a120d; --glass: rgba(16, 28, 20, .84); --glass-2: rgba(5, 9, 7, .93);
+  --ink: #ffffff; --muted: #aebdb3; --line: rgba(170, 230, 195, .22);
+  --volt: #45d97f; --rail: #29633c; --rail-hi: #2c7f4a; --cyan: #eafff2; --gold: #ffcf4a; --silver: #e4ebe6; --bronze: #e8a06a; --stitch: #45d97f;
+  --display: "Oxanium", "Arial Narrow", Arial, sans-serif;
+  --body: "Exo 2", "Segoe UI", Arial, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { margin: 0; background: var(--night); overflow-x: hidden; }
+body { margin: 0; }
+body { color: var(--ink); font: 400 16px/1.45 var(--body); padding-bottom: 104px; overflow-x: hidden; min-height: 100vh; }
+h1, h2 { font-family: var(--display); font-weight: 800; line-height: 1.08; margin: 0; letter-spacing: .01em; }
+h1 { font-size: 28px; text-transform: uppercase; } h2 { font-size: 20px; text-transform: uppercase; letter-spacing: .04em; }
+p { margin: 0; }
+button, input { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--cyan); outline-offset: 2px; }
+
+/* The night-game backdrop: stadium light banks, sweeping beams and a glowing grid */
+.bg { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none;
+  background: radial-gradient(90% 55% at 50% -6%, rgba(69, 217, 127, .24), transparent 70%), radial-gradient(70% 40% at 90% 100%, rgba(44, 127, 74, .2), transparent 70%), radial-gradient(70% 40% at 0% 72%, rgba(69, 217, 127, .1), transparent 70%), var(--night); }
+.bg .lights { position: absolute; top: -7px; width: 92px; height: 20px; border-radius: 4px; opacity: .7;
+  background-image: radial-gradient(circle, #fff 0 2.4px, transparent 3.2px); background-size: 15px 10px;
+  filter: drop-shadow(0 0 7px #f2fff7) drop-shadow(0 0 22px #5be096); animation: flicker 7s linear infinite; }
+.bg .lights.l { left: 6%; transform: rotate(-7deg); } .bg .lights.r { right: 6%; transform: rotate(7deg); animation-delay: -3s; }
+.bg .beam { position: absolute; top: 0; width: 240px; height: 110vh; transform-origin: 50% 0; opacity: .34;
+  background: linear-gradient(to bottom, rgba(235, 255, 242, .5), rgba(235, 255, 242, 0) 72%); clip-path: polygon(44% 0, 56% 0, 100% 100%, 0 100%); }
+.bg .beam.l { left: calc(6% - 74px); animation: sweepL 13s ease-in-out infinite alternate; }
+.bg .beam.r { right: calc(6% - 74px); animation: sweepR 16s ease-in-out infinite alternate; }
+.bg .floor { position: absolute; left: -60%; right: -60%; bottom: -8vh; height: 52vh; opacity: .42; transform: perspective(340px) rotateX(66deg); transform-origin: 50% 100%;
+  background-image: linear-gradient(rgba(69, 217, 127, .5) 1px, transparent 1px), linear-gradient(90deg, rgba(69, 217, 127, .5) 1px, transparent 1px); background-size: 46px 46px;
+  -webkit-mask-image: linear-gradient(to top, #000, transparent 88%); mask-image: linear-gradient(to top, #000, transparent 88%); animation: floor 3.4s linear infinite; }
+.bg .dust { position: absolute; width: 2px; height: 2px; left: 0; top: 0; border-radius: 50%; color: rgba(200, 245, 255, .85); animation: drift 26s linear infinite;
+  box-shadow: 8vw 12vh, 22vw 38vh, 37vw 8vh, 49vw 61vh, 63vw 22vh, 78vw 47vh, 91vw 14vh, 14vw 74vh, 31vw 89vh, 57vw 82vh, 84vw 76vh, 70vw 96vh, 4vw 53vh, 96vw 63vh; }
+@keyframes sweepL { from { transform: rotate(-3deg); } to { transform: rotate(19deg); } }
+@keyframes sweepR { from { transform: rotate(3deg); } to { transform: rotate(-19deg); } }
+@keyframes floor { to { background-position: 0 46px; } }
+@keyframes drift { from { transform: translateY(0); } to { transform: translateY(-60vh); } }
+@keyframes flicker { 0%, 91%, 94%, 100% { opacity: .7; } 92.5% { opacity: .35; } }
+
+/* The baseball sprite. The drawn ball is the fallback until the real render is ready. */
+.bs { display: inline-block; flex: none; width: 1em; height: 1em; border-radius: 50%; background: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cdefs%3E%3CradialGradient id='g' cx='.36' cy='.3' r='.8'%3E%3Cstop stop-color='%23fffdf6'/%3E%3Cstop offset='.65' stop-color='%23e6dcc6'/%3E%3Cstop offset='1' stop-color='%23776f62'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='20' cy='20' r='19.5' fill='url(%23g)'/%3E%3Cpath d='M9 5c6 9 6 21 0 30M31 5c-6 9-6 21 0 30' fill='none' stroke='%23d5182f' stroke-width='2.2' stroke-dasharray='2.4 1.6'/%3E%3C/svg%3E"); }
+html.sprite .bs { background-size: 2400% 100%; background-position: 0 0; animation: ballspin 1.5s steps(24) infinite; }
+@keyframes ballspin { to { background-position: 104.3478% 0; } }
+
+/* Wordmark: the O in DIAMOND is the ball */
+.wm { display: inline-flex; flex-wrap: wrap; align-items: center; column-gap: .24em; font: 800 22px/1 var(--display); text-transform: uppercase; letter-spacing: .03em; transform: skewX(-7deg); }
+.wm-word { display: inline-flex; align-items: center; }
+.wm-word span { background: linear-gradient(180deg, #fff 18%, #e6eee9 48%, #87958c 54%, #fff 78%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.wm-word.dawg span { background-image: linear-gradient(180deg, #d9ffe7 12%, var(--volt) 48%, #29633c 56%, #9df2bf 82%); }
+.wm .bs { font-size: .82em; margin: 0 .05em; transform: skewX(7deg); filter: drop-shadow(0 0 .22em rgba(69, 217, 127, .55)); }
+
+.topbar { position: relative; z-index: 2; }
+.topbar-in { max-width: 720px; margin: 0 auto; padding: 14px 16px 6px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.topbar .wm { font-size: 19px; flex-wrap: nowrap; white-space: nowrap; }
+.topbar small { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; }
+body:not(.in) .topbar { display: none; }
+.topbar button { background: rgba(255, 255, 255, .05); border: 1px solid var(--line); border-radius: 99px; color: var(--ink); padding: 7px 13px; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+main { max-width: 720px; margin: 0 auto; padding: 12px 16px; display: flex; flex-direction: column; gap: 16px; }
+
+.card { position: relative; background: linear-gradient(160deg, var(--glass), var(--glass-2)); border: 1px solid var(--line); border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 16px 40px rgba(0, 0, 0, .38), inset 0 1px 0 rgba(255, 255, 255, .08); }
+.sub { color: var(--muted); font-size: 15px; }
+.small { font-size: 13.5px; }
+
+.btn { position: relative; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; min-height: 50px; padding: 10px 16px; border-radius: 13px; border: 1px solid var(--line); background: rgba(255, 255, 255, .05); font-weight: 700; cursor: pointer; transition: transform .12s; }
+.btn:active { transform: scale(.97); }
+.btn.primary { border: 0; color: #ffffff; font-family: var(--display); font-weight: 800; font-size: 17px; letter-spacing: .05em; text-transform: uppercase; background: linear-gradient(100deg, var(--rail-hi), var(--rail)); box-shadow: 0 0 26px rgba(69, 217, 127, .4), inset 0 1px 0 rgba(255, 255, 255, .6); }
+.btn.primary::after { content: ""; position: absolute; top: 0; bottom: 0; width: 40%; left: -60%; background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .65), transparent); animation: sheen 3.2s ease-in-out infinite; }
+@keyframes sheen { 0%, 55% { left: -60%; } 100% { left: 130%; } }
+.btn.small-btn { min-height: 38px; padding: 6px 12px; font-size: 14px; border-radius: 10px; }
+.btn.small-btn.primary { font-size: 13px; }
+.btn[disabled] { opacity: .6; cursor: default; }
+.btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.seg { display: flex; flex-wrap: wrap; gap: 7px; }
+.seg button { min-height: 42px; padding: 6px 14px; border-radius: 99px; border: 1px solid var(--line); background: rgba(255, 255, 255, .045); cursor: pointer; font-weight: 600; font-size: 15px; transition: transform .12s, box-shadow .2s; }
+.seg button:active { transform: scale(.95); }
+.seg button[aria-pressed="true"] { color: #ffffff; border-color: transparent; font-weight: 700; background: linear-gradient(100deg, var(--rail-hi), var(--rail)); box-shadow: 0 0 18px rgba(69, 217, 127, .48); }
+.field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.field label, .label { font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--cyan); }
+.field input { width: 100%; min-height: 48px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: rgba(0, 0, 0, .34); font-size: 16px; }
+#code { font: 700 22px var(--display); letter-spacing: .16em; text-align: center; text-transform: uppercase; }
+.confirm { display: grid; grid-template-columns: 24px 1fr; gap: 10px; align-items: start; cursor: pointer; }
+.confirm input { width: 22px; height: 22px; margin: 1px 0 0; accent-color: var(--rail); }
+.errors { color: #ffb0ba; font-weight: 600; font-size: 15px; }
+
+/* Sign-in hero */
+.stage { position: relative; display: grid; place-items: center; }
+.holo { position: absolute; left: 50%; bottom: -6%; width: 118%; max-width: 420px; aspect-ratio: 1; overflow: visible; transform: translateX(-50%) perspective(520px) rotateX(63deg); pointer-events: none; }
+.holo-spin { transform-origin: 100px 100px; animation: holo 34s linear infinite; }
+.holo .ln { fill: none; stroke: var(--cyan); stroke-width: 1.1; filter: drop-shadow(0 0 3px var(--cyan)); opacity: .85; }
+.holo .bases { fill: var(--volt); filter: drop-shadow(0 0 4px var(--volt)); }
+.holo .runner { fill: none; stroke: var(--volt); stroke-width: 2.4; stroke-linecap: round; stroke-dasharray: 9 91; filter: drop-shadow(0 0 5px var(--volt)); animation: runner 3.6s linear infinite; }
+@keyframes holo { to { transform: rotate(360deg); } }
+@keyframes runner { to { stroke-dashoffset: -100; } }
+.live { position: relative; z-index: 1; width: var(--size, 200px); height: var(--size, 200px); font-size: var(--size, 200px); line-height: 0; animation: floaty 4.2s ease-in-out infinite; }
+.live::before { content: ""; position: absolute; inset: -22%; border-radius: 50%; background: radial-gradient(circle, rgba(205, 255, 225, .42), rgba(69, 217, 127, .12) 52%, transparent 70%); animation: halo 3s ease-in-out infinite; }
+.live canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.live.has-gl > .bs { visibility: hidden; }
+@keyframes floaty { 0%, 100% { transform: translateY(-5px); } 50% { transform: translateY(7px); } }
+@keyframes halo { 0%, 100% { opacity: .72; transform: scale(.96); } 50% { opacity: 1; transform: scale(1.05); } }
+.hero { overflow: hidden; width: 100%; text-align: center; padding-top: 22px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.hero .stage { height: 250px; width: 100%; margin-bottom: 14px; }
+.hero .wm { font-size: clamp(38px, 13.5vw, 62px); justify-content: center; filter: drop-shadow(0 4px 20px rgba(69, 217, 127, .4)); }
+.hero small { color: var(--muted); font-size: 12.5px; letter-spacing: .24em; text-transform: uppercase; margin-top: 6px; }
+
+/* Hours ring on the Log time screen */
+.ring-card { align-items: center; text-align: center; overflow: hidden; }
+.ring-card .seg { justify-content: center; }
+.ring { position: relative; width: min(66vw, 244px); aspect-ratio: 1; margin: 6px 0 2px; }
+.ring > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; transform: rotate(-90deg); }
+.ring-track { fill: none; stroke: rgba(170, 230, 195, .14); stroke-width: 11; }
+.ring-val { fill: none; stroke: url(#ring-grad); stroke-width: 11; stroke-linecap: round; filter: drop-shadow(0 0 6px rgba(69, 217, 127, .8)); }
+.ring-mark { fill: var(--deep); stroke: var(--muted); stroke-width: 2; }
+.ring-mark.hit { fill: var(--gold); stroke: #fff2bd; filter: drop-shadow(0 0 5px var(--gold)); }
+.ring-ball { position: absolute; width: 38px; height: 38px; font-size: 38px; margin: -19px 0 0 -19px; line-height: 0; filter: drop-shadow(0 0 9px rgba(120, 235, 165, .95)); }
+.ring-in { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
+.ring-in b { font: 800 36px/1 var(--display); font-variant-numeric: tabular-nums; text-shadow: 0 0 22px rgba(69, 217, 127, .55); }
+.ring-in span { color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; }
+.ring-tag { position: absolute; font: 700 11px/1 var(--display); color: var(--muted); background: var(--deep); border: 1px solid var(--line); border-radius: 99px; padding: 3px 7px; transform: translate(-50%, -50%); }
+.ring-tag.hit { color: #231500; background: var(--gold); border-color: var(--gold); }
+.next { font-weight: 600; color: var(--volt); }
+.sess-day { display: flex; flex-direction: column; gap: 7px; padding: 10px 0; border-top: 1px solid rgba(170, 230, 195, .12); }
+.sess-day .seg button { min-width: 96px; }
+.sess-day .seg button.saving { opacity: .72; }
+details.earlier { margin: 6px 0 4px; }
+details.earlier > summary { list-style: none; width: 100%; min-height: 44px; }
+details.earlier > summary::-webkit-details-marker { display: none; }
+details.earlier > summary::after { content: '▾'; margin-left: 8px; transition: transform .15s; }
+details.earlier[open] > summary::after { transform: rotate(180deg); }
+details.earlier[open] > summary { margin-bottom: 4px; }
+.turf-status { min-height: 1.2em; color: var(--volt); }
+.who { font: 800 22px/1.1 var(--display); text-transform: uppercase; letter-spacing: .03em; }
+
+.notice { border: 1px solid rgba(44, 127, 74, .55); background: rgba(44, 127, 74, .13); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 3px; box-shadow: 0 0 22px rgba(44, 127, 74, .22); }
+.notice.gold { border-color: var(--gold); background: rgba(255, 207, 74, .13); }
+.notice.gold b { font: 800 21px/1.15 var(--display); color: var(--gold); text-transform: uppercase; }
+
+/* Leaderboard */
+.board-hero { overflow: hidden; display: grid; grid-template-columns: 1fr 108px; align-items: center; gap: 6px; padding-bottom: 10px; }
+.board-hero h1 { font-size: 24px; }
+.board-hero .stage { height: 112px; }
+.board-hero .holo { width: 170%; bottom: -30%; }
+.live-tag { display: inline-flex; align-items: center; gap: 6px; font: 700 11.5px/1 var(--display); letter-spacing: .15em; color: var(--stitch); margin-bottom: 7px; }
+.live-tag::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--stitch); box-shadow: 0 0 10px var(--stitch); animation: blink 1.3s ease-in-out infinite; }
+@keyframes blink { 50% { opacity: .25; } }
+.team { margin-top: 8px; display: flex; gap: 16px; }
+.team b { display: block; font: 800 25px/1 var(--display); color: var(--volt); font-variant-numeric: tabular-nums; text-shadow: 0 0 14px rgba(69, 217, 127, .45); }
+.team span { color: var(--muted); font-size: 12px; }
+.seg.fit { flex-wrap: nowrap; }
+.seg.fit button { flex: 1 1 0; min-width: 0; padding: 6px 4px; font-size: 13.5px; line-height: 1.1; border-radius: 12px; }
+.podium { display: grid; grid-template-columns: 1fr 1.14fr 1fr; align-items: end; gap: 8px; margin-top: 18px; perspective: 700px; }
+.podium.n1 { grid-template-columns: minmax(0, 190px); justify-content: center; }
+.podium.n2 { grid-template-columns: 1fr 1.14fr; }
+.pod { --c: var(--silver); display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; }
+.pod.r1 { --c: var(--gold); } .pod.r3 { --c: var(--bronze); }
+.pod-top { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding-bottom: 8px; min-width: 0; width: 100%; }
+.pod .nm { font-weight: 700; font-size: 14.5px; line-height: 1.15; overflow-wrap: anywhere; }
+.pod .h { font: 800 19px/1.1 var(--display); color: var(--c); font-variant-numeric: tabular-nums; text-shadow: 0 0 13px var(--c); }
+.pod.first .h { font-size: 23px; }
+.pod .bs { font-size: 34px; margin-bottom: 4px; filter: drop-shadow(0 0 9px var(--c)); }
+.pod.first .bs { font-size: 54px; }
+.pod-base { position: relative; width: 100%; height: 72px; overflow: hidden; border-radius: 12px 12px 3px 3px; display: flex; justify-content: center; padding-top: 6px; border: 1px solid var(--c); border-bottom: 0;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--c) 42%, transparent), transparent 96%); box-shadow: 0 -8px 26px -8px var(--c), inset 0 1px 0 rgba(255, 255, 255, .5); }
+.pod.first .pod-base { height: 108px; }
+.pod.third .pod-base { height: 54px; }
+.pod-base b { font: 800 36px/1 var(--display); color: var(--c); text-shadow: 0 0 16px var(--c); }
+.pod.first .pod-base b { font-size: 52px; }
+.pod-base::after { content: ""; position: absolute; left: -40%; width: 40%; top: 0; bottom: 0; transform: skewX(-18deg); background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .42), transparent); animation: podsheen 4.5s ease-in-out infinite; }
+@keyframes podsheen { 0%, 62% { left: -40%; } 100% { left: 125%; } }
+.yours { font-size: 11px; font-weight: 700; color: #06140c; background: var(--cyan); border-radius: 99px; padding: 1px 7px; white-space: nowrap; box-shadow: 0 0 10px var(--cyan); }
+.pill { font-size: 11.5px; font-weight: 700; padding: 1px 7px; border-radius: 99px; background: rgba(255, 207, 74, .15); color: var(--gold); border: 1px solid rgba(255, 207, 74, .5); white-space: nowrap; }
+.chase { border: 1px solid rgba(69, 217, 127, .55); background: rgba(69, 217, 127, .1); border-radius: 12px; padding: 9px 12px; font-size: 14.5px; font-weight: 600; box-shadow: 0 0 18px rgba(69, 217, 127, .18); }
+.chase b { color: var(--cyan); font-family: var(--display); }
+.board { display: flex; flex-direction: column; gap: 7px; }
+.player { display: grid; grid-template-columns: 30px 1fr auto; column-gap: 9px; row-gap: 7px; align-items: center; padding: 9px 10px 11px; border-radius: 12px; border: 1px solid rgba(170, 230, 195, .11); background: rgba(255, 255, 255, .03); }
+.player.mine { border-color: var(--cyan); background: rgba(69, 217, 127, .11); box-shadow: 0 0 18px rgba(69, 217, 127, .28); }
+.rank { font: 800 19px/1 var(--display); text-align: center; color: var(--muted); }
+.player .nm { font-weight: 600; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 7px; }
+.player .lv { color: var(--muted); font-size: 13px; }
+.player .hrs { font: 700 16px/1.2 var(--display); white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
+.player .pill { display: inline-block; margin-top: 2px; }
+.lane { grid-column: 1 / -1; position: relative; height: 5px; margin-right: 9px; border-radius: 9px; background: rgba(170, 230, 195, .12); }
+.lane i { position: relative; display: block; height: 100%; border-radius: 9px; background: linear-gradient(90deg, rgba(44, 127, 74, .1), var(--rail), var(--volt)); box-shadow: 0 0 8px rgba(69, 217, 127, .55); }
+.lane .bs { position: absolute; right: -9px; top: -6.5px; font-size: 18px; }
+.mine .lane i { background: linear-gradient(90deg, rgba(69, 217, 127, .1), var(--cyan)); box-shadow: 0 0 9px var(--cyan); }
+.group-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding-top: 7px; }
+.group-head h2 { font-size: 17px; }
+.tier { display: flex; flex-direction: column; gap: 8px; border-radius: 14px; padding: 12px; border: 1px solid var(--line); background: rgba(255, 255, 255, .03); }
+.tier.t2 { border-color: var(--gold); box-shadow: 0 0 20px rgba(255, 207, 74, .22); } .tier.t2 h2 { color: var(--gold); }
+.tier.t1 { border-color: var(--volt); } .tier.t1 h2 { color: var(--volt); }
+.names { display: flex; flex-wrap: wrap; gap: 6px; }
+.names span { background: rgba(255, 255, 255, .07); border-radius: 8px; padding: 4px 10px; font-size: 14.5px; }
+.names span.mine { background: var(--cyan); color: #06140c; font-weight: 700; }
+.bar-row { display: grid; grid-template-columns: 88px 1fr 92px; gap: 9px; align-items: center; font-size: 14px; }
+.bar { height: 10px; background: rgba(170, 230, 195, .12); border-radius: 9px; }
+.bar i { display: block; height: 100%; border-radius: 9px; background: linear-gradient(90deg, var(--cyan), var(--volt)); box-shadow: 0 0 9px rgba(69, 217, 127, .6); }
+.bar-row span:last-child { text-align: right; font-size: 13px; color: var(--muted); }
+.feed { display: flex; flex-direction: column; gap: 9px; font-size: 15px; }
+.feed-row { display: grid; grid-template-columns: 20px 1fr; gap: 9px; align-items: start; }
+.feed-row .bs { font-size: 19px; margin-top: 2px; }
+.feed time { color: var(--muted); font-size: 13px; display: block; }
+
+/* Program leads */
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; }
+.tile { background: linear-gradient(160deg, var(--glass), var(--glass-2)); border: 1px solid var(--line); border-radius: 14px; padding: 12px 10px; min-width: 0; }
+.tile b { display: block; font: 800 27px/1.1 var(--display); color: var(--volt); white-space: nowrap; text-shadow: 0 0 13px rgba(69, 217, 127, .4); }
+.tile span { color: var(--muted); font-size: 13px; line-height: 1.25; display: block; margin-top: 3px; }
+.review { display: flex; flex-direction: column; gap: 8px; padding: 12px; background: rgba(255, 51, 80, .1); border: 1px solid rgba(255, 51, 80, .5); border-radius: 12px; }
+.review .btn { min-height: 40px; }
+.prize, .entry { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; align-items: center; padding: 9px 0; border-top: 1px solid rgba(170, 230, 195, .12); }
+.prize:first-child, .entry:first-child { border-top: 0; }
+.prize small, .entry small { color: var(--muted); font-size: 13.5px; display: block; }
+
+nav.tabs { position: fixed; left: 12px; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); z-index: 5; }
+nav.tabs div { max-width: 460px; margin: 0 auto; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 5px; border-radius: 20px; background: rgba(8, 16, 28, .93); border: 1px solid var(--line); box-shadow: 0 12px 34px rgba(0, 0, 0, .6), 0 0 22px rgba(69, 217, 127, .14); }
+nav.tabs button { display: flex; align-items: center; justify-content: center; gap: 7px; border: 0; border-radius: 15px; background: none; min-height: 52px; padding: 4px; cursor: pointer; font-weight: 700; font-size: 15px; color: var(--muted); }
+nav.tabs svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+nav.tabs button[aria-current="page"] { color: #ffffff; background: linear-gradient(100deg, var(--rail-hi), var(--rail)); box-shadow: 0 0 18px rgba(69, 217, 127, .42); }
+
+/* Entrance animations run only on a fresh screen, not when a button re-draws the page */
+main.fx > * { animation: rise .55s cubic-bezier(.2, .9, .25, 1.1) both; }
+main.fx > *:nth-child(2) { animation-delay: .07s; } main.fx > *:nth-child(3) { animation-delay: .14s; } main.fx > *:nth-child(4) { animation-delay: .21s; } main.fx > *:nth-child(5) { animation-delay: .28s; }
+main.fx .pod { animation: podrise .8s cubic-bezier(.2, 1.05, .3, 1.15) both; transform-origin: 50% 100%; }
+main.fx .pod.first { animation-delay: .62s; } main.fx .pod.second { animation-delay: .38s; } main.fx .pod.third { animation-delay: .18s; }
+main.fx .player { animation: slide .5s cubic-bezier(.2, .9, .3, 1) both; animation-delay: calc(.7s + var(--i, 0) * .055s); }
+main.fx .lane i, main.fx .bar i { animation: grow 1.2s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(.8s + var(--i, 0) * .055s); }
+main.fx .tier { animation: slide .5s both; }
+@keyframes rise { from { opacity: 0; transform: translateY(20px) scale(.98); } }
+@keyframes podrise { from { opacity: 0; transform: rotateX(-68deg) translateY(36px); } }
+@keyframes slide { from { opacity: 0; transform: translateX(-26px); } }
+@keyframes grow { from { width: 0; } }
+
+/* The Dawg: an original mascot drawn in code */
+.dawg { display: block; width: 100%; height: auto; overflow: visible; filter: drop-shadow(0 6px 16px rgba(69, 217, 127, .4)); }
+.dawg .d-ear { transform-box: fill-box; transform-origin: 70% 12%; animation: earflick 6s ease-in-out infinite; }
+.dawg .d-eye { transform-box: fill-box; transform-origin: 50% 50%; animation: blink 5.2s linear infinite; }
+.dawg .d-pupil { filter: drop-shadow(0 0 3px #45d97f); }
+@keyframes earflick { 0%, 86%, 100% { transform: rotate(0); } 90% { transform: rotate(-9deg); } 94% { transform: rotate(4deg); } }
+@keyframes blink { 0%, 93%, 100% { transform: scaleY(1); } 96.5% { transform: scaleY(.08); } }
+.brand { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.brand-dog { flex: none; width: 58px; }
+.hero .dawg-wrap { position: relative; z-index: 1; width: 290px; animation: floaty 4.2s ease-in-out infinite; }
+.board-hero .dawg-wrap { position: relative; z-index: 1; width: 122px; }
+.ring-dog { width: 72px; margin-bottom: 1px; }
+.pod .pod-dog { width: 88px; margin-bottom: 3px; }
+.burst-stage { position: relative; width: 280px; animation: slam .6s cubic-bezier(.2, 1.3, .4, 1) .1s both; }
+.burst .live { position: absolute; --size: 70px; right: 31px; bottom: 3px; }
+
+/* Milestone celebration */
+.burst { overflow: hidden; position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center; border: 0; width: 100%; cursor: pointer; color: var(--ink); background: radial-gradient(circle at 50% 42%, rgba(255, 207, 74, .28), transparent 62%), rgba(3, 5, 4, .95); animation: fadein .25s both; }
+.burst .live { animation: pitch .85s cubic-bezier(.12, .85, .25, 1.15) both; }
+.burst .wave { position: absolute; left: 50%; top: 42%; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; border: 3px solid var(--gold); animation: wave 1.2s ease-out .55s both; }
+.burst .wave.b { border-color: var(--cyan); animation-delay: .75s; }
+.burst b { position: relative; font: 800 clamp(44px, 15vw, 76px)/1 var(--display); text-transform: uppercase; color: var(--gold); text-shadow: 0 0 28px var(--gold); animation: slam .55s cubic-bezier(.2, 1.3, .4, 1) .55s both; }
+.burst span { position: relative; font-size: 19px; font-weight: 600; animation: fadein .4s .9s both; }
+.burst small { position: relative; color: var(--muted); font-size: 13px; animation: fadein .4s 1.3s both; }
+@keyframes fadein { from { opacity: 0; } }
+@keyframes pitch { from { transform: translateY(-16vh) scale(.06) rotate(-200deg); opacity: 0; } 70% { opacity: 1; } }
+@keyframes wave { from { transform: scale(.4); opacity: 1; } to { transform: scale(6.5); opacity: 0; } }
+@keyframes slam { from { transform: scale(2.8); opacity: 0; } }
+#confetti { position: fixed; inset: 0; z-index: 21; width: 100%; height: 100%; pointer-events: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body>
+<svg style="position:absolute;width:0;height:0" aria-hidden="true"><defs>
+  <linearGradient id="dg-fur" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9b5ad"/><stop offset=".55" stop-color="#7a877e"/><stop offset="1" stop-color="#47534b"/></linearGradient>
+  <linearGradient id="dg-muz" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#cfd9d2"/></linearGradient>
+  <linearGradient id="dg-ear" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#39453d"/><stop offset="1" stop-color="#101512"/></linearGradient>
+  <linearGradient id="dg-bat" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7f8b90"/><stop offset=".38" stop-color="#ffffff"/><stop offset=".7" stop-color="#aab5ba"/><stop offset="1" stop-color="#596469"/></linearGradient>
+  <radialGradient id="dg-ball" cx=".36" cy=".3" r=".8"><stop offset="0" stop-color="#fffdf6"/><stop offset=".65" stop-color="#e6dcc6"/><stop offset="1" stop-color="#7d7568"/></radialGradient>
+  <linearGradient id="dg-cap" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a9a5e"/><stop offset=".55" stop-color="#29633c"/><stop offset="1" stop-color="#143a23"/></linearGradient>
+</defs></svg>
+<div class="bg" aria-hidden="true"><i class="beam l"></i><i class="beam r"></i><i class="lights l"></i><i class="lights r"></i><i class="floor"></i><i class="dust"></i></div>
+<header class="topbar"><div class="topbar-in">
+  <div class="brand"><div class="brand-dog" id="brand-dog"></div><div><span class="wm" role="img" aria-label="Diamond Dawg"><span class="wm-word"><span>Diam</span><i class="bs"></i><span>nd</span></span><span class="wm-word dawg"><span>Dawg</span></span></span><small>Proctor Rails Baseball</small></div></div>
+  <button id="sign-out" hidden>Sign out</button>
+</div></header>
+<main id="main"></main>
+<nav class="tabs" id="tabs" aria-label="Sections" hidden><div id="tabs-in"></div></nav>
+
+<script>
+const DURATIONS = [15, 30, 45, 60, 90, 120];
+const STYLES = {
+  level: { name: 'By level', note: 'Players compare with their own age group.' },
+  all: { name: 'Everyone', note: 'One list across all levels. Showing the top 15.' },
+  miles: { name: 'Levels only', note: 'No rankings or hour totals.' }
+};
+const ICONS = {
+  log: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg>',
+  board: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v6a5 5 0 0 1-10 0zM7 6H3v2a4 4 0 0 0 4 4M17 6h4v2a4 4 0 0 1-4 4"/></svg>',
+  turf: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8.5 15.5l2.5 2.5 4.5-5"/></svg>',
+  season: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg>',
+  leads: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg>'
+};
+const HOLO = `<svg class="holo" viewBox="0 0 200 200" aria-hidden="true"><g class="holo-spin">
+  <path class="ln" d="M100 170 195 75M100 170 5 75M195 75Q100 -30 5 75"/>
+  <path class="ln" d="M100 170 160 110 100 50 40 110Z"/>
+  <circle class="ln" cx="100" cy="110" r="7"/>
+  <path class="runner" pathLength="100" d="M100 170 160 110 100 50 40 110Z"/>
+  <path class="bases" d="M100 164 106 170 100 176 94 170ZM160 104 166 110 160 116 154 110ZM100 44 106 50 100 56 94 50ZM40 104 46 110 40 116 34 110Z"/>
+</g></svg>`;
+const LIVE_BALL = '<div class="live" data-live-ball aria-hidden="true"><i class="bs"></i></div>';
+const DAWG_BAT = `
+    <path d="M106-32C106-50 134-50 134-32L130 90 125 265H115L110 90Z" fill="url(#dg-bat)" stroke="#0d120f" stroke-width="3"/>
+    <path d="M113.7 172H126.3L125 265H115Z" fill="#29633c" stroke="#0d120f" stroke-width="2"/>
+    <path d="M107.4 6H132.6L132.3 18H107.7Z" fill="#29633c"/>
+    <path d="M111 263H129C133 270 132 277 127 279H113C108 277 107 270 111 263Z" fill="#10291a" stroke="#0d120f" stroke-width="3"/>`;
+const BALL_DRAWN = `<circle cx="120" cy="180" r="29" fill="url(#dg-ball)"/><path d="M103 157c7 14 7 32 0 46M137 157c-7 14-7 32 0 46" fill="none" stroke="#d3152f" stroke-width="2.6" stroke-dasharray="3 2"/>`;
+const DAWG_SIDE = `
+    <g class="d-ear"><path d="M74 66C58 34 28 22 6 34c12 16 12 40 20 62 6 16 18 26 30 22 2-20 8-36 20-48z" fill="url(#dg-ear)" stroke="#0d120f" stroke-width="3"/><path d="M62 70C50 50 34 42 22 44c8 14 8 30 14 46 3 8 8 13 13 13 2-12 6-24 13-33z" fill="#6b3b3f"/></g>`;
+const DAWG_EYE = `
+    <g class="d-eye"><path d="M70 100l40 11c0 12-11 19-22 17-11-2-18-15-18-28z" fill="#fff"/><circle class="d-pupil" cx="92" cy="115" r="8" fill="#45d97f"/><circle cx="93" cy="115" r="4" fill="#07100a"/><circle cx="96" cy="112" r="1.8" fill="#fff"/></g>
+    <path d="M60 86l54 17-3 11-48-16z" fill="#0d120f"/>`;
+let DAWG = `<svg class="dawg" viewBox="-44 -8 328 244" role="img" aria-label="The Diamond Dawg mascot">
+  <g transform="rotate(58 120 120)">${DAWG_BAT}</g><g transform="rotate(-58 120 120)">${DAWG_BAT}</g>
+  ${DAWG_SIDE}<g transform="matrix(-1 0 0 1 240 0)">${DAWG_SIDE}</g>
+  <path d="M120 38c44 0 74 28 78 68 3 24 8 40 2 56-6 18-24 22-38 28-14 8-28 12-42 12s-28-4-42-12c-14-6-32-10-38-28-6-16-1-32 2-56 4-40 34-68 78-68z" fill="url(#dg-fur)" stroke="#0d120f" stroke-width="3"/>
+  <path d="M120 84c10 8 13 20 11 32h-22c-2-12 1-24 11-32z" fill="#eef2ef"/>
+  <path d="M120 112c34-2 62 16 62 42 0 28-32 44-62 44s-62-16-62-44c0-26 28-44 62-42z" fill="url(#dg-muz)" stroke="#0d120f" stroke-width="2.5"/>
+  ${DAWG_EYE}<g transform="matrix(-1 0 0 1 240 0)">${DAWG_EYE}</g>
+  <path d="M82 160c14 10 26 8 38 3 12 5 24 7 38-3 2 15-16 27-38 27s-40-12-38-27z" fill="#16060a" stroke="#0d120f" stroke-width="3"/>
+  <path d="M91 166l6 13 6-9zM149 166l-6 13-6-9z" fill="#fff"/>
+  <path d="M104 186l5-11 5 12zM136 186l-5-11-5 12z" fill="#fff"/>
+  <path d="M120 146v16" stroke="#0d120f" stroke-width="3" fill="none"/>
+  <path d="M94 124c9-11 43-11 52 0 5 11-13 26-26 26s-31-15-26-26z" fill="#0b0f0c"/>
+  <ellipse cx="109" cy="126" rx="10" ry="3.8" fill="#fff" opacity=".65"/><circle cx="111" cy="138" r="2.4" fill="#2b332e"/><circle cx="129" cy="138" r="2.4" fill="#2b332e"/>
+  <path d="M56 70C60 28 92 10 122 10c34 0 60 20 64 60-36-14-94-14-130 0z" fill="url(#dg-cap)" stroke="#0d120f" stroke-width="3"/>
+  <circle cx="121" cy="10" r="5" fill="#29633c" stroke="#0d120f" stroke-width="2"/>
+  <path d="M48 72c34-18 110-18 144 0 7 11 1 20-10 15-30-13-94-13-124 0-11 5-17-4-10-15z" fill="#10291a" stroke="#0d120f" stroke-width="3"/>
+  <path d="M60 72c30-11 90-11 120 0" stroke="#45d97f" stroke-width="2" fill="none" opacity=".75"/>
+  <text x="121" y="55" text-anchor="middle" font-family="Oxanium, Arial, sans-serif" font-weight="800" font-size="31" fill="#fff">P</text>
+  <g class="d-ball" transform="translate(87 11)">${BALL_DRAWN}</g>
+</svg>`;
+const CODE_KEY = 'diamond-dawg-code';
+const main = document.getElementById('main');
+const REDUCED = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+let code = '';
+let S = null;
+const ui = { tab: '', program: '', current: null, style: 'level', levelFilter: '', busy: false, error: '', saved: null, form: blankForm(), fx: true, ringFrom: null, burst: null, allDates: false, sent: '', imported: null };
+let refreshTimer = null;
+
+function blankForm(date) { return { date: date || '', minutes: 0, custom: '', activity: '', confirm: false }; }
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const hrs = m => { const h = Math.floor(m / 60), r = m % 60; return r ? (h ? h + 'h ' : '') + r + 'm' : h + 'h'; };
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const fmtDate = d => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ''); return m ? MONTHS[+m[2] - 1] + ' ' + (+m[3]) : ''; };
+const fmtDay = d => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ''); return m ? DAYS[new Date(+m[1], +m[2] - 1, +m[3]).getDay()] + ', ' + fmtDate(d) : ''; };
+function store(fn) { try { return fn(window.localStorage); } catch (e) { return null; } }
+
+// The two programs. Turf time counts sessions; in-season counts minutes (shown as hours).
+const PROG = {
+  turf: { name: 'Turf time', unit: 'sessions', fmt: v => v + (v === 1 ? ' session' : ' sessions'), tag: v => String(v), center: v => String(Math.round(v)), centerLabel: 'Turf sessions', goal: v => v + ' sessions', total: 'Team sessions', none: 'No one has checked in to turf time at this level yet.' },
+  season: { name: 'In-season', unit: 'hours', fmt: v => hrs(v), tag: v => (v / 60) + 'h', center: v => hrs(Math.round(v)), centerLabel: 'Practice time', goal: v => (v / 60) + ' hours', total: 'Team hours', none: 'No one has logged time at this level yet.' }
+};
+const P = () => S.programs[ui.program];
+// Each program's last day for family changes (from Settings). After it, entries are locked.
+const cutoff = prog => (S.cutoffs || {})[prog] || '';
+const closed = prog => !!cutoff(prog) && S.today > cutoff(prog);
+const cutoffNote = (prog, what) => cutoff(prog) ? `<p class="sub small cutoff">${closed(prog) ? `${what} closed ${esc(fmtDate(cutoff(prog)))}.` : `${what} ${/s$/.test(what) ? 'close' : 'closes'} ${esc(fmtDate(cutoff(prog)))}.`} Late submissions will not be accepted.</p>` : '';
+// "1:15 pm" -> minutes after midnight, so sessions sort by the clock (12:00 pm before 1:15 pm).
+const clock = t => { const m = /(\d{1,2}):(\d{2})\s*(am|pm)?/i.exec(t || ''); return m ? (+m[1] % 12 + (/pm/i.test(m[3] || '') ? 12 : 0)) * 60 + +m[2] : 9999; };
+const valueOf = (me, prog) => prog === 'turf' ? me.sessions : me.minutes;
+
+function call(name, args, done) {
+  ui.busy = true;
+  google.script.run
+    .withSuccessHandler(result => { ui.busy = false; ui.error = ''; done(result); })
+    .withFailureHandler(err => { ui.busy = false; ui.error = (err && err.message) || 'Something went wrong. Please try again.'; render(); })[name](...args);
+}
+function take(state) {
+  S = state;
+  if (!ui.program) ui.program = S.defaultProgram || 'turf';
+  if (S.role === 'lead' && ['board', 'leads'].indexOf(ui.tab) < 0) ui.tab = 'board';
+  if (S.role === 'family' && ['turf', 'season', 'board'].indexOf(ui.tab) < 0) ui.tab = S.defaultProgram || 'turf';
+  if (S.role === 'family' && !(S.myPlayers || []).some(p => p.id === ui.current)) ui.current = S.myPlayers[0] && S.myPlayers[0].id;
+  if (!ui.levelFilter) { const me = S.myPlayers && S.myPlayers.find(p => p.level); ui.levelFilter = me ? me.level : S.levels[0]; }
+  if (!ui.form.date) ui.form.date = S.today < S.season.end ? S.today : S.season.end;
+  if (state.saved) ui.saved = state.saved;
+  if (state.imported) ui.imported = state.imported;
+}
+
+function viewSignIn() {
+  return `<div class="hero">
+    <div class="stage">${HOLO}<div class="dawg-wrap">${DAWG}</div></div>
+    <span class="wm" role="img" aria-label="Diamond Dawg"><span class="wm-word"><span>Diam</span><i class="bs"></i><span>nd</span></span><span class="wm-word dawg"><span>Dawg</span></span></span>
+    <small>Proctor Rails Baseball</small>
+  </div>
+  <form id="signin" class="card">
+    <h1>Enter your PAYB code</h1>
+    <p class="sub">The same code works in every PAYB app. It keeps players' names private to our families.</p>
+    <div class="field"><label for="code">Your code</label><input id="code" autocomplete="off" autocapitalize="characters" maxlength="30" placeholder="e.g. GLOVE-TIGER-274" value="${esc(code)}"></div>
+    ${ui.error ? `<div class="errors" role="alert">${esc(ui.error)}</div>` : ''}
+    <button class="btn primary" type="submit"${ui.busy ? ' disabled' : ''}>${ui.busy ? 'Checking...' : 'Continue'}</button>
+  </form>
+  <form id="getcode" class="card">
+    <h2>Don't have your code yet?</h2>
+    <p class="sub">Type the email you registered with on Crossbar and we'll email your code.</p>
+    <div class="field"><label for="email">Registration email</label><input id="email" type="email" autocomplete="email" placeholder="you@example.com"></div>
+    ${ui.sent ? `<p class="sub" role="status">${esc(ui.sent)}</p>` : ''}
+    <button class="btn" type="submit"${ui.busy ? ' disabled' : ''}>Email me my code</button>
+  </form>`;
+}
+
+function ringPoint(pct, radius) {
+  const a = pct / 100 * 2 * Math.PI;
+  return { x: 50 + radius * Math.sin(a), y: 50 - radius * Math.cos(a) };
+}
+function viewRing(t, prog) {
+  const R = PROG[prog], [l1, l2] = S.programs[prog].levels;
+  const mid = l1 / l2 * 100, tag = ringPoint(mid, 33), endTag = ringPoint(0, 33);
+  return `<div class="ring" id="ring" data-max="${l2}" data-prog="${prog}">
+    <svg viewBox="0 0 200 200" aria-hidden="true">
+      <defs><linearGradient id="ring-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#29633c"/><stop offset="1" stop-color="#45d97f"/></linearGradient></defs>
+      <circle class="ring-track" cx="100" cy="100" r="92"/>
+      <circle class="ring-val" id="ring-val" cx="100" cy="100" r="92" pathLength="100" stroke-dasharray="0 100"/>
+    </svg>
+    <span class="ring-tag${t >= l2 ? ' hit' : ''}" style="left:${endTag.x}%;top:${endTag.y}%">${R.tag(l2)}</span>
+    ${l1 < l2 ? `<span class="ring-tag${t >= l1 ? ' hit' : ''}" style="left:${tag.x}%;top:${tag.y}%">${R.tag(l1)}</span>` : ''}
+    <span class="ring-ball" id="ring-ball"><i class="bs"></i></span>
+    <div class="ring-in"><div class="ring-dog">${DAWG}</div><b id="ring-num">${R.center(t)}</b><span>${R.centerLabel}</span></div>
+  </div>`;
+}
+function setRing(value) {
+  const ring = document.getElementById('ring');
+  if (!ring) return;
+  const pct = Math.min(100, value / Number(ring.dataset.max) * 100), p = ringPoint(pct, 46);
+  document.getElementById('ring-val').setAttribute('stroke-dasharray', pct.toFixed(2) + ' 100');
+  const ball = document.getElementById('ring-ball');
+  ball.style.left = p.x + '%'; ball.style.top = p.y + '%';
+  document.getElementById('ring-num').textContent = PROG[ring.dataset.prog].center(value);
+}
+function tween(from, to, ms, step, delay) {
+  if (REDUCED || from === to) return step(to);
+  step(from);
+  const start = performance.now() + (delay || 0);
+  (function frame(now) {
+    const k = Math.max(0, Math.min(1, (now - start) / ms));
+    step(from + (to - from) * (1 - Math.pow(1 - k, 3)));
+    if (k < 1) requestAnimationFrame(frame);
+  })(performance.now());
+}
+
+function viewSaved(prog) {
+  const saved = ui.saved;
+  if (!saved || saved.program !== prog) return '';
+  const R = PROG[prog];
+  return `<div class="notice${saved.level ? ' gold' : ''}" role="status">
+    ${saved.level ? `<b>${esc(saved.name)} reached ${esc(R.goal(saved.level))}!</b><span>Nice work. This is now on the program leads' prize list.</span>`
+      : prog === 'turf' ? `<strong>Turf session added for ${esc(saved.name.replace(/\.$/, ''))}.</strong><span>The leaderboard has been updated.</span>`
+      : `<strong>${hrs(saved.amount)} added for ${esc(saved.name.replace(/\.$/, ''))}.</strong><span>The leaderboard has been updated.</span>`}
+  </div>`;
+}
+function viewPlayerCard(me, prog) {
+  const R = PROG[prog], [l1, l2] = S.programs[prog].levels, t = valueOf(me, prog);
+  // One prize when both levels in Settings are the same number; otherwise a first prize and a goal.
+  const next = l1 >= l2 ? (t < l2 ? R.fmt(l2 - t).replace(/^1h$/, '1 hour') + ' to the prize' : 'Prize earned!')
+    : t < l1 ? R.fmt(l1 - t).replace(/^1h$/, '1 hour') + ' to the first prize' : t < l2 ? R.fmt(l2 - t) + ' to the goal' : 'Goal reached!';
+  return `<section class="card ring-card">
+    ${S.myPlayers.length > 1 ? `<div class="seg" role="group" aria-label="Choose your player">${S.myPlayers.map(p => `<button data-player="${esc(p.id)}" aria-pressed="${p.id === ui.current}">${esc(p.name)}</button>`).join('')}</div>` : `<div class="who">${esc(me.name)}</div>`}
+    ${viewRing(t, prog)}
+    <p class="sub">${me.level ? esc(me.level) + ' · ' : ''}<span class="next">${next}</span></p>
+  </section>`;
+}
+function viewPrivacy(me) {
+  return `<section class="card"><h2>Leaderboard privacy</h2>
+    <label class="confirm"><input type="checkbox" id="f-hide"${me.hidden ? ' checked' : ''}><span>Hide ${esc(me.name)}'s name from other families. Their turf sessions and hours still count toward prizes.</span></label>
+  </section>`;
+}
+function viewNoPlayers() {
+  return `<section class="card"><h1>No players yet</h1><p class="sub">Your code works, but no players are linked to your email yet. Players are added from Crossbar registrations, so check back after you register, or contact the Diamond Dawg leads.</p></section>`;
+}
+
+function viewTurf() {
+  if (!S.myPlayers.length) return viewNoPlayers();
+  const me = S.myPlayers.find(p => p.id === ui.current);
+  const open = S.sessions.filter(s => s.open), soon = S.sessions.filter(s => !s.open);
+  const days = [];
+  open.forEach(s => { let d = days.find(x => x.date === s.date); if (!d) days.push(d = { date: s.date, list: [] }); d.list.push(s); });
+  days.sort((a, b) => a.date.localeCompare(b.date)); // oldest first, most recent at the bottom
+  days.forEach(d => d.list.sort((a, b) => clock(a.time) - clock(b.time) || String(a.label).localeCompare(b.label)));
+  // The most recent day stays in view; all earlier ones fold into a dropdown so the page doesn't scroll forever.
+  const latest = days[days.length - 1], earlier = days.slice(0, -1);
+  const dayBlock = d => `<div class="sess-day"><div class="label">${esc(fmtDay(d.date))}</div>
+      <div class="seg">${d.list.map(s => { const on = me.attended.indexOf(s.id) >= 0; const wait = turfJobs.some(j => j.pid === me.id && j.sid === s.id); return `<button data-turf="${esc(s.id)}" aria-pressed="${on}"${wait ? ' class="saving"' : ''}${closed('turf') ? ' disabled' : ''}>${on ? '✓ ' : ''}${esc(s.time || s.label)}</button>`; }).join('')}</div></div>`;
+  const earlierChecked = earlier.reduce((n, d) => n + d.list.filter(s => me.attended.indexOf(s.id) >= 0).length, 0);
+  const next = soon[0];
+  return `${viewSaved('turf')}
+  ${viewPlayerCard(me, 'turf')}
+  <section class="card">
+    <h1>Check off turf time</h1>
+    <p class="sub">${closed('turf') ? `Turf time is over. These are the sessions ${esc(me.name)} went to.` : `Tap each session ${esc(me.name)} went to. Tap it again to undo.`}</p>
+    ${cutoffNote('turf', 'Turf time check-ins')}
+    <p class="sub small turf-status" role="status">${turfJobs.length || turfSending ? 'Saving...' : ui.turfSaved ? '✓ Saved' : ''}</p>
+    ${ui.error ? `<div class="errors" role="alert">${esc(ui.error)}</div>` : ''}
+    ${earlier.length ? `<details class="earlier" id="earlier-days"${ui.earlierOpen ? ' open' : ''}>
+      <summary class="btn">Earlier Sessions (${earlier.length} ${earlier.length === 1 ? 'day' : 'days'})${earlierChecked ? ` · ${earlierChecked} checked off` : ''}</summary>
+      ${earlier.map(dayBlock).join('')}
+    </details>` : ''}
+    ${latest ? dayBlock(latest) : `<p class="sub">No turf sessions have happened yet.${S.turfDates.first ? ' The first one is ' + esc(fmtDay(S.turfDates.first)) + '.' : ' The schedule is not posted yet.'}</p>`}
+    ${next ? `<p class="sub small">Next up: ${esc(fmtDay(next.date))}${next.time ? ', ' + esc(next.time) : ''}.</p>` : ''}
+  </section>
+  ${viewPrivacy(me)}`;
+}
+
+function viewSeason() {
+  if (!S.myPlayers.length) return viewNoPlayers();
+  const me = S.myPlayers.find(p => p.id === ui.current), f = ui.form;
+  const custom = f.custom !== '';
+  const notYet = S.today < S.season.start, over = S.today > S.season.end;
+  const maxDate = S.today < S.season.end ? S.today : S.season.end;
+  return `${viewSaved('season')}
+  ${viewPlayerCard(me, 'season')}
+  ${closed('season') ? `<section class="card"><h1>In-season logging is closed</h1>${cutoffNote('season', 'In-season logging')}</section>`
+  : notYet ? `<section class="card"><h1>In-season starts ${esc(fmtDate(S.season.start))}</h1><p class="sub">Until then, check off turf time. In-season counts practice hours from ${esc(fmtDate(S.season.start))} to ${esc(fmtDate(S.season.end))}.</p></section>`
+  : `<form id="log" class="card" novalidate>
+    <h1>Log practice time</h1>
+    ${cutoffNote('season', 'In-season logging')}
+    <p class="sub">${over ? `In-season logging ended ${esc(fmtDate(S.season.end))}. You can still add time from before then.` : 'Anything outside of games and team practices counts, even wiffle ball with friends.'}</p>
+    <div class="field"><label for="f-date">When</label><input id="f-date" type="date" min="${esc(S.season.start)}" max="${esc(maxDate)}" value="${esc(f.date)}"></div>
+    <div class="field"><span class="label">How long</span>
+      <div class="seg" role="group" aria-label="How long">${DURATIONS.map(d => `<button type="button" data-min="${d}" aria-pressed="${!custom && f.minutes === d}">${hrs(d)}</button>`).join('')}</div>
+    </div>
+    <div class="field"><label for="f-custom">Or type the minutes</label><input id="f-custom" inputmode="numeric" placeholder="For example, 75" value="${esc(f.custom)}"></div>
+    <div class="field"><span class="label">What did they work on</span>
+      <div class="seg" role="group" aria-label="Activity">${S.activities.map(a => `<button type="button" data-act="${esc(a)}" aria-pressed="${f.activity === a}">${esc(a)}</button>`).join('')}</div>
+    </div>
+    <label class="confirm"><input type="checkbox" id="f-confirm"${f.confirm ? ' checked' : ''}><span>I'm the parent or guardian and this time is accurate.</span></label>
+    ${ui.error ? `<div class="errors" role="alert">${esc(ui.error)}</div>` : ''}
+    <button type="submit" class="btn primary">Add this time</button>
+  </form>`}
+  <section class="card"><h2>${esc(me.name)}'s time</h2>
+    <p class="sub small turf-status" role="status">${seasonJobs.length || seasonSending ? 'Saving...' : ui.seasonSaved ? '✓ Saved' : ''}</p>
+    ${(() => {
+      // Same layout as turf time: oldest first, the most recent entry at the bottom, everything before it in a dropdown.
+      const list = me.recent.slice().reverse().sort((a, b) => a.date.localeCompare(b.date));
+      if (!list.length) return '<p class="sub">Nothing logged yet.</p>';
+      const row = e => `<div class="entry"><div><b>${hrs(e.minutes)}</b> ${esc(e.activity)}<small>${fmtDate(e.date)}</small></div>${closed('season') ? '' : `<button class="btn small-btn" data-undo="${esc(e.id)}">Remove</button>`}</div>`;
+      const latest = list[list.length - 1], earlier = list.slice(0, -1);
+      const total = earlier.reduce((m, e) => m + e.minutes, 0);
+      return `${earlier.length ? `<details class="earlier" id="earlier-entries"${ui.earlierEntriesOpen ? ' open' : ''}>
+        <summary class="btn">Earlier Entries (${earlier.length}) · ${hrs(total)}</summary>
+        ${earlier.map(row).join('')}
+      </details>` : ''}${row(latest)}`;
+    })()}
+  </section>
+  ${viewPrivacy(me)}`;
+}
+
+/* In-season entries show at once and save in the background, one at a time.
+   Each entry carries its own id, so a retry never saves it twice, and Remove works before it has saved. */
+let seasonJobs = [], seasonSending = null, seasonFailed = '';
+const newId = () => 'e-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+function addSeason(me, entry) {
+  const before = me.minutes, [l1, l2] = S.programs.season.levels;
+  me.minutes += entry.minutes;
+  me.recent.unshift({ id: entry.id, date: entry.date, minutes: entry.minutes, activity: entry.activity });
+  seasonJobs.push({ type: 'add', pid: me.id, entry });
+  const hit = before < l2 && me.minutes >= l2 ? l2 : before < l1 && me.minutes >= l1 ? l1 : 0;
+  ui.saved = { program: 'season', name: me.name, amount: entry.minutes, level: hit };
+  ui.seasonSaved = false; ui.error = ''; ui.ringFrom = before;
+  if (hit) ui.burst = ui.saved; else setTimeout(() => confetti(70, .28), 60);
+  sendSeason();
+}
+function removeSeason(me, id) {
+  const e = me.recent.find(x => x.id === id);
+  if (!e) return;
+  me.recent.splice(me.recent.indexOf(e), 1);
+  ui.ringFrom = me.minutes; me.minutes -= e.minutes;
+  ui.saved = null; ui.seasonSaved = false; ui.error = '';
+  // Not sent yet? Then just forget it.
+  const queued = seasonJobs.findIndex(j => j.type === 'add' && j.entry.id === id);
+  if (queued >= 0) seasonJobs.splice(queued, 1); else seasonJobs.push({ type: 'remove', pid: me.id, id });
+  if (!seasonJobs.length && !seasonSending) ui.seasonSaved = true;
+  sendSeason();
+}
+function sendSeason() {
+  if (seasonSending || !seasonJobs.length) return;
+  const job = seasonSending = seasonJobs.shift();
+  const done = () => {
+    seasonSending = null;
+    if (!seasonJobs.length && seasonFailed) {
+      // Something did not save: reload the true numbers so the screen matches the sheet.
+      const msg = seasonFailed; seasonFailed = '';
+      google.script.run.withSuccessHandler(s => { if (S) { take(s); ui.error = msg; ui.saved = null; render(); } }).getState(code);
+    } else if (!seasonJobs.length) { ui.seasonSaved = true; syncBoard(); }
+    if (ui.tab === 'season') render();
+    sendSeason();
+  };
+  google.script.run
+    .withSuccessHandler(r => {
+      const me = S && S.myPlayers.find(p => p.id === job.pid);
+      // Once nothing else is waiting for this player, trust the server's numbers.
+      if (me && r && !seasonJobs.some(j => j.pid === job.pid)) { me.minutes = r.minutes; me.recent = r.recent; }
+      done();
+    })
+    .withFailureHandler(err => {
+      seasonFailed = ((err && err.message) || 'That did not save.') + (job.type === 'add' ? ' That time was not added, so please add it again.' : ' Please try Remove again.');
+      done();
+    })[job.type === 'add' ? 'addEntry' : 'removeEntry'](code, job.type === 'add' ? job.entry : job.id);
+}
+const pendingSave = () => turfJobs.length || turfSending || seasonJobs.length || seasonSending;
+// Once every save has gone through, reload the leaderboard so it includes them.
+function syncBoard() {
+  if (!S || pendingSave()) return;
+  google.script.run.withSuccessHandler(s => {
+    if (!S || pendingSave() || ui.busy) return;
+    const saved = ui.saved; take(s); ui.saved = saved;
+    if (ui.tab === 'board') render();
+  }).getState(code);
+}
+window.addEventListener('beforeunload', e => { if (pendingSave()) { e.preventDefault(); e.returnValue = ''; } });
+
+/* Turf taps change the screen at once and save in the background, one at a time.
+   Each save says "attended" or "not attended", so extra taps just settle on the last choice. */
+let turfJobs = [], turfSending = null;
+function tapTurf(sid) {
+  const me = S.myPlayers.find(p => p.id === ui.current);
+  if (!me || closed('turf')) return;
+  const before = me.sessions, on = me.attended.indexOf(sid) < 0;
+  if (on) { me.attended.push(sid); me.sessions++; } else { me.attended.splice(me.attended.indexOf(sid), 1); me.sessions--; }
+  const queued = turfJobs.find(j => j.pid === me.id && j.sid === sid);
+  if (queued) queued.on = on; else turfJobs.push({ pid: me.id, sid, on, name: me.name });
+  ui.error = ''; ui.saved = null; ui.turfSaved = false; ui.ringFrom = before;
+  const [l1, l2] = S.programs.turf.levels, hit = on ? (before < l2 && me.sessions >= l2 ? l2 : before < l1 && me.sessions >= l1 ? l1 : 0) : 0;
+  if (hit) ui.burst = { program: 'turf', name: me.name, level: hit };
+  else if (on) setTimeout(() => confetti(40, .28), 60);
+  render();
+  sendTurf();
+}
+function sendTurf() {
+  if (turfSending || !turfJobs.length) return;
+  const job = turfSending = turfJobs.shift();
+  google.script.run
+    .withSuccessHandler(r => {
+      turfSending = null;
+      const me = S && S.myPlayers.find(p => p.id === job.pid);
+      // Once nothing else is waiting for this player, trust the server's count.
+      if (me && r && !turfJobs.some(j => j.pid === job.pid)) { me.sessions = r.sessions; me.attended = r.attended; }
+      if (!turfJobs.length) { ui.turfSaved = true; syncBoard(); }
+      if (ui.tab === 'turf') render();
+      sendTurf();
+    })
+    .withFailureHandler(err => {
+      turfSending = null;
+      const me = S && S.myPlayers.find(p => p.id === job.pid);
+      if (me && !turfJobs.some(j => j.pid === job.pid && j.sid === job.sid)) {
+        const has = me.attended.indexOf(job.sid) >= 0;
+        if (job.on && has) { me.attended.splice(me.attended.indexOf(job.sid), 1); me.sessions--; }
+        if (!job.on && !has) { me.attended.push(job.sid); me.sessions++; }
+      }
+      ui.error = ((err && err.message) || 'That did not save.') + ' Please tap it again.';
+      if (ui.tab === 'turf') render();
+      sendTurf();
+    })
+    .setTurf(code, job.pid, job.sid, job.on);
+}
+
+function programSwitch() {
+  return `<div class="seg fit" role="group" aria-label="Program">${['turf', 'season'].map(k => `<button data-prog="${k}" aria-pressed="${ui.program === k}">${PROG[k].name}</button>`).join('')}</div>`;
+}
+function ranked(list) {
+  const sorted = [...list].sort((a, b) => b.value - a.value || a.name.localeCompare(b.name));
+  let last = null, rank = 0;
+  return sorted.map((x, i) => { if (x.value !== last) { rank = i + 1; last = x.value; } return Object.assign({ rank }, x); });
+}
+function earned(x) {
+  const [l1, l2] = P().levels, R = PROG[ui.program];
+  return x.value >= l2 ? `<span class="pill">${esc(R.goal(l2))}</span>` : x.value >= l1 ? `<span class="pill">${esc(R.goal(l1))}</span>` : '';
+}
+function playerRow(x, showLevel, top, i) {
+  const w = top ? Math.max(3, x.value / top * 100) : 0;
+  return `<div class="player${x.mine ? ' mine' : ''}" style="--i:${i}"><div class="rank">${x.rank}</div>
+    <div><div class="nm">${esc(x.name)}${x.mine ? ' <span class="yours">Your player</span>' : ''}</div>${showLevel ? `<div class="lv">${esc(x.level)}</div>` : ''}</div>
+    <div class="hrs"><span data-count="${x.value}">${PROG[ui.program].fmt(x.value)}</span><br>${earned(x)}</div>
+    <div class="lane"><i style="width:${w.toFixed(1)}%;--i:${i}"><span class="bs"></span></i></div></div>`;
+}
+function viewPodium(top3, showLevel) {
+  const slots = ['first', 'second', 'third'];
+  const order = top3.length === 3 ? [1, 0, 2] : top3.length === 2 ? [1, 0] : [0];
+  return `<div class="podium n${top3.length}">${order.map(idx => { const x = top3[idx]; return `<div class="pod ${slots[idx]} r${x.rank}">
+      <div class="pod-top">${idx === 0 ? `<div class="pod-dog">${DAWG}</div>` : '<i class="bs"></i>'}
+        <div class="nm">${esc(x.name)}</div>${showLevel ? `<div class="sub small">${esc(x.level)}</div>` : ''}
+        <div class="h" data-count="${x.value}">${PROG[ui.program].fmt(x.value)}</div>
+        ${x.mine ? '<span class="yours">Your player</span>' : earned(x)}
+      </div>
+      <div class="pod-base"><b>${x.rank}</b></div>
+    </div>`; }).join('')}</div>`;
+}
+function rankedBoard(list, showLevel) {
+  if (!list.length) return `<p class="sub">${PROG[ui.program].none}</p>`;
+  const top = list[0].value, me = list.find(x => x.mine);
+  let chase = '';
+  if (me) {
+    const ahead = list.filter(x => x.value > me.value).pop();
+    chase = `<div class="chase">${ahead ? `${esc(me.name)} is <b>${PROG[ui.program].fmt(ahead.value - me.value)}</b> from the next spot.` : `${esc(me.name)} is in <b>first place</b>. Keep it up!`}</div>`;
+  }
+  return `${viewPodium(list.slice(0, 3), showLevel)}${chase}
+    <div class="board">${list.slice(3).map((x, i) => playerRow(x, showLevel, top, i)).join('')}</div>`;
+}
+function boardBody() {
+  const board = P().board, R = PROG[ui.program];
+  if (ui.style === 'miles') {
+    const [l1, l2] = P().levels;
+    const all = [...board].sort((a, b) => a.name.localeCompare(b.name));
+    const groups = [[`Reached ${R.goal(l2)}`, x => x.value >= l2, 't2'], [`Reached ${R.goal(l1)}`, x => x.value >= l1 && x.value < l2, 't1'], ['On the way', x => x.value < Math.min(l1, l2), '']].filter(g => l1 < l2 || g[2] !== 't1');
+    return groups.map(([label, test, cls]) => { const g = all.filter(test); return `<div class="tier ${cls}"><div class="group-head"><h2>${esc(label)}</h2><span class="sub small">${g.length} ${g.length === 1 ? 'player' : 'players'}</span></div>
+      <div class="names">${g.map(x => `<span class="${x.mine ? 'mine' : ''}">${esc(x.name)}</span>`).join('') || '<span>No one yet</span>'}</div></div>`; }).join('');
+  }
+  if (ui.style === 'all') return rankedBoard(ranked(board).slice(0, 15), true);
+  return `<div class="seg" role="group" aria-label="Choose a level">${S.levels.map(l => `<button data-lf="${esc(l)}" aria-pressed="${ui.levelFilter === l}">${esc(l)}</button>`).join('')}</div>
+    ${rankedBoard(ranked(board.filter(p => p.level === ui.levelFilter)), false)}`;
+}
+function viewBoard() {
+  const p = P(), R = PROG[ui.program];
+  const team = p.board.reduce((a, x) => a + x.value, 0);
+  const teamNum = ui.program === 'turf' ? team : Math.round(team / 60);
+  return `
+  <section class="card board-hero">
+    <div><div class="live-tag">LIVE</div><h1>Leaderboard</h1>
+      <div class="team"><div><b data-num="${teamNum}">${teamNum}</b><span>${R.total}</span></div><div><b data-num="${p.board.length}">${p.board.length}</b><span>Players on the board</span></div></div>
+    </div>
+    <div class="stage">${HOLO}<div class="dawg-wrap">${DAWG}</div></div>
+  </section>
+  <section class="card">
+    ${programSwitch()}
+    <div class="seg fit" role="group" aria-label="Leaderboard style">${Object.keys(STYLES).map(k => `<button data-style="${k}" aria-pressed="${ui.style === k}">${STYLES[k].name}</button>`).join('')}</div>
+    <p class="sub">${esc(STYLES[ui.style].note)}</p>
+    ${boardBody()}
+  </section>
+  <section class="card"><h2>Level challenge: ${esc(R.name)}</h2>
+    <p class="sub">Which level has the most kids taking part?</p>
+    ${p.challenge.map((c, i) => { const pct = c.roster ? Math.round(c.active / c.roster * 100) : 0; return `<div class="bar-row"><span>${esc(c.level)}</span><div class="bar"><i style="width:${Math.min(100, pct)}%;--i:${i}"></i></div><span>${c.active} of ${c.roster} (${pct}%)</span></div>`; }).join('')}
+  </section>
+  <section class="card"><h2>Just logged</h2>
+    <div class="feed">${p.feed.map(e => `<div class="feed-row"><i class="bs"></i><div>${ui.program === 'turf' ? `${esc(e.name)} made it to turf time` : `${esc(e.name)} logged ${hrs(e.minutes)} of ${esc(String(e.what).toLowerCase())}`}<time>${fmtDate(e.date)}</time></div></div>`).join('') || '<p class="sub">Nothing logged yet.</p>'}</div>
+    <p class="sub small">Updates about once a minute while this screen is open.</p>
+  </section>`;
+}
+
+function viewLeads() {
+  const p = P(), R = PROG[ui.program];
+  const roster = p.challenge.reduce((a, c) => a + c.roster, 0), active = p.challenge.reduce((a, c) => a + c.active, 0);
+  const prizes = S.prizes.filter(x => x.program === ui.program).sort((a, b) => a.given - b.given || b.n - a.n || a.name.localeCompare(b.name));
+  const total = ui.program === 'turf' ? S.totals.turf : Math.round(S.totals.season / 60);
+  const imp = ui.imported;
+  return `
+  <div class="card"><h1>Program leads</h1><p class="sub">Who is taking part, what needs a look, and who has earned a prize.</p>${programSwitch()}</div>
+  <div class="tiles">
+    <div class="tile"><b>${roster ? Math.round(active / roster * 100) : 0}%</b><span>${active} of ${roster} players taking part</span></div>
+    <div class="tile"><b>${total}</b><span>${ui.program === 'turf' ? 'Turf check-ins' : 'Total hours logged'}</span></div>
+    <div class="tile"><b>${prizes.filter(x => !x.given).length}</b><span>Prizes to hand out</span></div>
+  </div>
+  ${ui.error ? `<div class="errors" role="alert">${esc(ui.error)}</div>` : ''}
+  ${ui.program === 'turf' ? `<section class="card"><h2>Turf attendance</h2>
+    <p class="sub">Players checked in, for the most recent sessions. ${S.turfDates.held} of ${S.turfDates.total} sessions have happened.</p>
+    ${S.attendance.map(a => `<div class="entry"><div><b>${esc(fmtDate(a.date))}</b> ${esc(a.time || a.label)}</div><span>${a.count}</span></div>`).join('') || '<p class="sub">No sessions have happened yet.</p>'}
+  </section>` : `<section class="card"><h2>Hours to look at</h2>
+    <p class="sub">Days over the limit set in the spreadsheet. The time counts unless you remove it.</p>
+    ${S.flags.length ? S.flags.map(f => `<div class="review"><div><b>${esc(f.name)}</b> logged ${hrs(f.minutes)} on ${fmtDate(f.date)}</div><div class="btn-row"><button class="btn" data-review="keep" data-p="${esc(f.playerId)}" data-d="${esc(f.date)}">It's fine</button><button class="btn" data-review="remove" data-p="${esc(f.playerId)}" data-d="${esc(f.date)}">Remove it</button></div></div>`).join('') : '<p class="sub">Nothing to review right now.</p>'}
+  </section>`}
+  <section class="card"><h2>Prizes earned</h2>
+    <div>${prizes.map(x => `<div class="prize"><div>${esc(x.name)}<small>${esc(x.level || 'Level not set')} · ${esc(R.goal(x.goal))}</small></div><button class="btn small-btn${x.given ? '' : ' primary'}" data-prize="${esc(x.playerId)}" data-n="${x.n}" data-given="${x.given ? '0' : '1'}">${x.given ? 'Given' : 'Mark given'}</button></div>`).join('') || '<p class="sub">No prizes earned yet.</p>'}</div>
+  </section>
+  <section class="card"><h2>Families and players</h2>
+    <p class="sub">${S.roster.players} players from ${S.roster.families} families.${S.roster.noLevel ? ` ${S.roster.noLevel} players have no level yet: fill it in on the Players tab.` : ''}</p>
+    <p class="sub small">To add new registrations: in the Sheet, File > Import the Crossbar CSV as a new tab, then press the button. Only new players and parents are added, and each parent gets a code they can request from the sign-in screen.</p>
+    ${imp ? `<div class="notice" role="status"><strong>Import done.</strong><span>${imp.added} new players, ${imp.newFamilies} new parent codes${imp.familiesMarked ? `, ${imp.familiesMarked} existing people marked as families` : ''}${imp.updated ? `, ${imp.updated} players updated` : ''}${imp.noLevel ? `. ${imp.noLevel} new players need a level` : ''}.</span></div>` : ''}
+    <button class="btn" data-import="1"${ui.busy ? ' disabled' : ''}>${ui.busy ? 'Working...' : 'Import new registrations'}</button>
+  </section>`;
+}
+
+function render() {
+  const signedIn = !!S, fx = ui.fx && !REDUCED;
+  document.body.classList.toggle('in', signedIn);
+  document.getElementById('sign-out').hidden = !signedIn;
+  document.getElementById('tabs').hidden = !signedIn;
+  main.className = fx ? 'fx' : '';
+  if (!signedIn) { main.innerHTML = viewSignIn(); ui.fx = false; mountBall(); return; }
+  const tabs = S.role === 'lead' ? [['board', 'Leaderboard'], ['leads', 'Program']] : [['turf', 'Turf time'], ['season', 'In-season'], ['board', 'Leaderboard']];
+  document.getElementById('tabs-in').innerHTML = tabs.map(([k, l]) => `<button data-tab="${k}"${ui.tab === k ? ' aria-current="page"' : ''}>${ICONS[k]}${l}</button>`).join('');
+  main.innerHTML = ui.tab === 'turf' ? viewTurf() : ui.tab === 'season' ? viewSeason() : ui.tab === 'board' ? viewBoard() : viewLeads();
+  if ((ui.tab === 'turf' || ui.tab === 'season') && S.myPlayers.length) {
+    const me = S.myPlayers.find(p => p.id === ui.current), to = valueOf(me, ui.tab);
+    const from = ui.ringFrom != null ? ui.ringFrom : fx ? 0 : to;
+    tween(from, to, 1300, setRing, fx ? 250 : 120);
+    ui.ringFrom = null;
+  }
+  if (fx) {
+    const R = PROG[ui.program];
+    main.querySelectorAll('[data-count]').forEach(el => { const to = Number(el.dataset.count); tween(0, to, 1400, v => { el.textContent = R.fmt(Math.round(v)); }, 500); });
+    main.querySelectorAll('[data-num]').forEach(el => { const to = Number(el.dataset.num); tween(0, to, 1400, v => { el.textContent = Math.round(v); }, 150); });
+  }
+  ui.fx = false;
+  mountBall();
+  if (ui.burst) { const b = ui.burst; ui.burst = null; showBurst(b); }
+}
+function refresh() {
+  if (!S || ui.busy || pendingSave() || document.hidden || ui.tab !== 'board') return;
+  google.script.run.withSuccessHandler(state => { if (ui.tab === 'board' && !ui.busy && !pendingSave()) { take(state); render(); } }).getState(code);
+}
+function signOut() {
+  store(s => s.removeItem(CODE_KEY));
+  code = ''; S = null; ui.tab = ''; ui.program = ''; ui.current = null; ui.levelFilter = ''; ui.saved = null; ui.error = ''; ui.form = blankForm(); ui.fx = true; ui.allDates = false; ui.allRecent = false; ui.earlierOpen = false; ui.earlierEntriesOpen = false; ui.sent = ''; ui.imported = null; turfJobs = []; ui.turfSaved = false; seasonJobs = []; seasonFailed = ''; ui.seasonSaved = false;
+  clearInterval(refreshTimer); render();
+}
+function startSession() { clearInterval(refreshTimer); refreshTimer = setInterval(refresh, 60000); }
+
+/* ---------- Celebrations ---------- */
+
+function confetti(count, originY) {
+  if (REDUCED) return;
+  let cv = document.getElementById('confetti');
+  if (!cv) { cv = document.createElement('canvas'); cv.id = 'confetti'; cv.setAttribute('aria-hidden', 'true'); document.body.appendChild(cv); }
+  const W = cv.width = innerWidth, H = cv.height = innerHeight, g = cv.getContext('2d');
+  const colors = ['#45d97f', '#29633c', '#ffffff', '#eafff2', '#ffcf4a', '#111111'];
+  const bits = Array.from({ length: count }, () => {
+    const a = Math.random() * Math.PI * 2, v = 3 + Math.random() * 11;
+    return { x: W / 2, y: H * originY, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 5, s: 4 + Math.random() * 6, r: Math.random() * 6, vr: (Math.random() - .5) * .4, c: colors[Math.floor(Math.random() * colors.length)] };
+  });
+  const started = performance.now();
+  (function frame(now) {
+    const k = (now - started) / 2400;
+    g.clearRect(0, 0, W, H);
+    if (k >= 1) { cv.remove(); return; }
+    g.globalAlpha = Math.min(1, (1 - k) * 2.2);
+    bits.forEach(b => {
+      b.vy += .28; b.vx *= .985; b.x += b.vx; b.y += b.vy; b.r += b.vr;
+      g.save(); g.translate(b.x, b.y); g.rotate(b.r); g.fillStyle = b.c; g.fillRect(-b.s / 2, -b.s / 3, b.s, b.s * .62); g.restore();
+    });
+    requestAnimationFrame(frame);
+  })(started);
+}
+function closeBurst() {
+  const el = document.getElementById('burst');
+  if (el) el.remove();
+  mountBall();
+}
+function showBurst(saved) {
+  if (REDUCED) return;
+  const el = document.createElement('button');
+  el.type = 'button'; el.id = 'burst'; el.className = 'burst';
+  el.innerHTML = `<i class="wave"></i><i class="wave b"></i><div class="burst-stage">${DAWG}${LIVE_BALL}</div><b>${esc(PROG[saved.program].goal(saved.level))}!</b><span>${esc(saved.name)} reached a new level</span><small>Tap to keep going</small>`;
+  el.addEventListener('click', closeBurst);
+  document.body.appendChild(el);
+  spinBoost = 22;
+  mountBall();
+  setTimeout(() => confetti(220, .42), 520);
+  setTimeout(closeBurst, 6500);
+}
+
+/* ---------- The baseball: a real-time 3D render, drawn from scratch with no image files ---------- */
+
+let ballCanvas = null, ballDraw = null, spinBoost = 0, ballRunning = false, ballAngle = 0, ballLast = 0;
+
+function bakeBallTextures() {
+  const W = 1024, H = 512, TAU = Math.PI * 2, A = 0.44;
+  const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; };
+  const albedo = mk(), height = mk(), a = albedo.getContext('2d'), h = height.getContext('2d');
+  const seam = T => {
+    const th = Math.PI / 2 - (Math.PI / 2 - A) * Math.cos(T), ph = T / 2 + A * Math.sin(2 * T);
+    return [Math.sin(th) * Math.cos(ph), Math.sin(th) * Math.sin(ph), Math.cos(th)];
+  };
+  const norm = v => { const l = Math.hypot(v[0], v[1], v[2]); return [v[0] / l, v[1] / l, v[2] / l]; };
+  const stamp = (g, p, r) => {
+    const th = Math.acos(Math.max(-1, Math.min(1, p[2]))), ph = Math.atan2(p[1], p[0]);
+    const u = (ph / TAU + .5) * W, v = th / Math.PI * H, ry = r * H / Math.PI, rx = r / Math.max(Math.sin(th), .2) * W / TAU;
+    g.beginPath(); g.ellipse(u, v, rx, ry, 0, 0, TAU); g.fill();
+    if (u < rx) { g.beginPath(); g.ellipse(u + W, v, rx, ry, 0, 0, TAU); g.fill(); }
+    if (u > W - rx) { g.beginPath(); g.ellipse(u - W, v, rx, ry, 0, 0, TAU); g.fill(); }
+  };
+  // Leather: warm off-white with soft mottling and a pebbled grain.
+  a.fillStyle = '#efe7d6'; a.fillRect(0, 0, W, H);
+  for (let i = 0; i < 2600; i++) {
+    const r = 4 + Math.random() * 26, x = Math.random() * W, y = Math.random() * H;
+    a.fillStyle = Math.random() < .55 ? 'rgba(120,96,66,.012)' : 'rgba(255,255,250,.022)';
+    a.beginPath(); a.arc(x, y, r, 0, TAU); a.fill();
+  }
+  for (let i = 0; i < 26; i++) { // Faint scuffs from use.
+    a.strokeStyle = 'rgba(96,78,58,' + (.03 + Math.random() * .06) + ')'; a.lineWidth = .6 + Math.random() * 1.4;
+    const x = Math.random() * W, y = H * (.18 + Math.random() * .64), d = Math.random() * TAU, l = 8 + Math.random() * 34;
+    a.beginPath(); a.moveTo(x, y); a.lineTo(x + Math.cos(d) * l, y + Math.sin(d) * l); a.stroke();
+  }
+  const tile = document.createElement('canvas'); tile.width = tile.height = 128;
+  const t = tile.getContext('2d'); t.fillStyle = '#808080'; t.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 2400; i++) { const v = Math.random() < .5 ? 60 : 200; t.fillStyle = 'rgba(' + v + ',' + v + ',' + v + ',.34)'; t.beginPath(); t.arc(Math.random() * 128, Math.random() * 128, .7 + Math.random() * 1.1, 0, TAU); t.fill(); }
+  h.fillStyle = '#6e6e6e'; h.fillRect(0, 0, W, H);
+  h.globalAlpha = .5; h.fillStyle = h.createPattern(tile, 'repeat'); h.fillRect(0, 0, W, H); h.globalAlpha = 1;
+  a.globalCompositeOperation = 'multiply'; a.globalAlpha = .17; a.fillStyle = a.createPattern(tile, 'repeat'); a.fillRect(0, 0, W, H); a.globalAlpha = 1; a.globalCompositeOperation = 'source-over';
+  // Printed ink on the sweet spot.
+  a.save(); a.textAlign = 'center'; a.fillStyle = 'rgba(25,74,44,.92)';
+  a.font = '700 23px Arial'; a.fillText('DIAMOND DAWG', W / 2, H / 2 - 2);
+  a.font = '600 12px Arial'; a.fillText('PROCTOR RAILS', W / 2, H / 2 + 16);
+  a.restore();
+  // Walk the seam by arc length so the 108 stitches come out evenly spaced.
+  const N = 2400, pts = [], len = [0];
+  for (let i = 0; i <= N; i++) { pts.push(seam(i / N * 2 * TAU)); if (i) len.push(len[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1], pts[i][2] - pts[i - 1][2])); }
+  const total = len[N];
+  h.fillStyle = 'rgba(255,255,255,.028)';
+  for (let i = 0; i < N; i += 2) stamp(h, pts[i], .055);   // The leather swells up beside the seam.
+  a.fillStyle = 'rgba(90,70,50,.05)';
+  for (let i = 0; i < N; i += 2) stamp(a, pts[i], .022);
+  h.fillStyle = 'rgba(0,0,0,.5)';
+  for (let i = 0; i < N; i++) stamp(h, pts[i], .011);      // The groove the stitches sit in.
+  a.fillStyle = 'rgba(70,52,38,.3)';
+  for (let i = 0; i < N; i++) stamp(a, pts[i], .007);
+  const cross = (u, v) => [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+  let cursor = 0;
+  for (let s = 0; s < 108; s++) {
+    const target = (s + .5) / 108 * total;
+    while (cursor < N - 1 && len[cursor] < target) cursor++;
+    const P = pts[cursor], Tn = norm([pts[cursor + 1][0] - P[0], pts[cursor + 1][1] - P[1], pts[cursor + 1][2] - P[2]]), Nn = cross(P, Tn);
+    [-1, 1].forEach(side => {
+      for (let k = 0; k <= 9; k++) {
+        const f = k / 9, off = side * (.012 + .088 * f), back = -.03 + .062 * f;
+        const Q = norm([P[0] + Nn[0] * off + Tn[0] * back, P[1] + Nn[1] * off + Tn[1] * back, P[2] + Nn[2] * off + Tn[2] * back]);
+        a.fillStyle = '#7d0b1c'; stamp(a, Q, .0155);
+        h.fillStyle = 'rgba(255,255,255,.42)'; stamp(h, Q, .0145);
+      }
+      for (let k = 0; k <= 9; k++) {
+        const f = k / 9, off = side * (.012 + .088 * f), back = -.03 + .062 * f;
+        const Q = norm([P[0] + Nn[0] * off + Tn[0] * back, P[1] + Nn[1] * off + Tn[1] * back, P[2] + Nn[2] * off + Tn[2] * back]);
+        a.fillStyle = '#d3152f'; stamp(a, Q, .0088);
+        h.fillStyle = 'rgba(255,255,255,.7)'; stamp(h, Q, .0075);
+      }
+    });
+  }
+  return { albedo, height };
+}
+
+function createBall() {
+  const canvas = document.createElement('canvas');
+  const gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false }) || canvas.getContext('experimental-webgl');
+  if (!gl) return null;
+  const vs = 'attribute vec2 a;varying vec2 p;void main(){p=a/0.985;gl_Position=vec4(a,0.,1.);}';
+  const fs = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 p;
+uniform sampler2D uA, uH;
+uniform mat3 uR;
+uniform float uPx;
+const float PI = 3.14159265;
+float hgt(vec2 uv) { return texture2D(uH, uv).r; }
+void main() {
+  float r = length(p);
+  float alpha = 1.0 - smoothstep(1.0 - 2.0 * uPx, 1.0, r);
+  if (alpha <= 0.0) { gl_FragColor = vec4(0.0); return; }
+  vec3 n = vec3(p, sqrt(max(0.0, 1.0 - r * r)));
+  vec3 o = n * uR;
+  float th = acos(clamp(o.z, -1.0, 1.0));
+  float ph = atan(o.y, o.x);
+  vec2 uv = vec2(ph / (2.0 * PI) + 0.5, th / PI);
+  float st = max(sin(th), 0.2);
+  vec2 d = vec2(1.0 / 1024.0, 1.0 / 512.0);
+  float dU = hgt(uv + vec2(d.x, 0.0)) - hgt(uv - vec2(d.x, 0.0));
+  float dV = hgt(uv + vec2(0.0, d.y)) - hgt(uv - vec2(0.0, d.y));
+  vec3 eTh = vec3(cos(th) * cos(ph), cos(th) * sin(ph), -sin(th));
+  vec3 ePh = vec3(-sin(ph), cos(ph), 0.0);
+  vec3 N = uR * normalize(o - 1.5 * (dV * eTh + dU / st * ePh));
+  vec3 alb = pow(texture2D(uA, uv).rgb, vec3(2.2));
+  vec3 V = vec3(0.0, 0.0, 1.0);
+  vec3 L1 = normalize(vec3(-0.48, 0.68, 0.62));
+  vec3 L2 = normalize(vec3(0.88, -0.2, 0.38));
+  vec3 L3 = normalize(vec3(-0.2, -0.92, 0.26));
+  float key = max((dot(N, L1) + 0.1) / 1.1, 0.0);
+  float fill = max(dot(N, L2), 0.0), low = max(dot(N, L3), 0.0);
+  vec3 col = alb * (vec3(0.06, 0.08, 0.065) + key * vec3(1.0, 0.96, 0.88) * 1.65 + fill * vec3(0.4, 0.95, 0.6) * 0.45 + low * vec3(0.25, 0.9, 0.45) * 0.3);
+  vec3 H = normalize(L1 + V);
+  float nh = max(dot(N, H), 0.0);
+  col += vec3(1.0, 0.98, 0.94) * (pow(nh, 42.0) * 0.2 + pow(nh, 11.0) * 0.05);
+  float fres = pow(1.0 - n.z, 3.4);
+  col += fres * mix(vec3(0.2, 0.9, 0.45), vec3(0.85, 1.0, 0.9), smoothstep(-0.7, 0.7, p.y - p.x * 0.3)) * 0.6;
+  col = col * (2.51 * col + 0.03) / (col * (2.43 * col + 0.59) + 0.14);
+  col = pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2));
+  gl_FragColor = vec4(col * alpha, alpha);
+}`;
+  const shader = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return gl.getShaderParameter(s, gl.COMPILE_STATUS) ? s : null; };
+  const v = shader(gl.VERTEX_SHADER, vs), f = shader(gl.FRAGMENT_SHADER, fs);
+  if (!v || !f) return null;
+  const prog = gl.createProgram();
+  gl.attachShader(prog, v); gl.attachShader(prog, f); gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return null;
+  gl.useProgram(prog);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(prog, 'a');
+  gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  const tex = bakeBallTextures();
+  [[tex.albedo, 0, 'uA'], [tex.height, 1, 'uH']].forEach(([src, unit, name]) => {
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.uniform1i(gl.getUniformLocation(prog, name), unit);
+  });
+  const uR = gl.getUniformLocation(prog, 'uR'), uPx = gl.getUniformLocation(prog, 'uPx');
+  const axis = (() => { const a = [.3, .92, .24], l = Math.hypot(a[0], a[1], a[2]); return a.map(x => x / l); })();
+  const draw = (angle, size) => {
+    if (canvas.width !== size) { canvas.width = canvas.height = size; }
+    gl.viewport(0, 0, size, size);
+    const c = Math.cos(angle), s = Math.sin(angle), t = 1 - c, [x, y, z] = axis;
+    // Spin about a tilted axis, starting with the printed side facing the viewer.
+    const m = [t * x * x + c, t * x * y + s * z, t * x * z - s * y, t * x * y - s * z, t * y * y + c, t * y * z + s * x, t * x * z + s * y, t * y * z - s * x, t * z * z + c];
+    const col = i => [m[i * 3], m[i * 3 + 1], m[i * 3 + 2]];
+    gl.uniformMatrix3fv(uR, false, new Float32Array([...col(2), ...col(0), ...col(1)]));
+    gl.uniform1f(uPx, 2 / size);
+    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  };
+  canvas.addEventListener('webglcontextlost', () => { ballDraw = null; canvas.remove(); document.querySelectorAll('.live.has-gl').forEach(el => el.classList.remove('has-gl')); });
+  canvas.addEventListener('pointerdown', () => { spinBoost = 16; });
+  ballCanvas = canvas;
+  ballDraw = draw;
+  return true;
+}
+function bakeSprite() {
+  // 24 frames of one full turn, shared by every small ball on the page so they stay cheap to animate.
+  const hi = 192, lo = 96, frames = 24, sheet = document.createElement('canvas');
+  sheet.width = lo * frames; sheet.height = lo;
+  const g = sheet.getContext('2d');
+  g.imageSmoothingQuality = 'high';
+  for (let i = 0; i < frames; i++) {
+    ballDraw(-i / frames * Math.PI * 2 + .35, hi);
+    g.drawImage(ballCanvas, i * lo, 0, lo, lo);
+  }
+  const style = document.createElement('style');
+  style.textContent = 'html.sprite .bs{background-image:url(' + sheet.toDataURL('image/png') + ');}';
+  document.head.appendChild(style);
+  document.documentElement.classList.add('sprite');
+}
+function ballLoop(now) {
+  if (!ballDraw || !ballCanvas.isConnected) { ballRunning = false; return; }
+  if (!document.hidden) {
+    const dt = Math.min(.05, (now - ballLast) / 1000); ballLast = now;
+    spinBoost *= Math.pow(.32, dt);
+    ballAngle -= (.75 + spinBoost) * dt;
+    ballDraw(ballAngle, ballCanvas.width);
+  } else ballLast = now;
+  requestAnimationFrame(ballLoop);
+}
+function mountBall() {
+  if (!ballDraw) return;
+  const burst = document.getElementById('burst');
+  const slot = (burst || document).querySelector('[data-live-ball]');
+  if (!slot) { if (ballCanvas.parentNode) ballCanvas.remove(); return; }
+  if (ballCanvas.parentNode !== slot) slot.appendChild(ballCanvas);
+  slot.classList.add('has-gl');
+  const size = Math.min(640, Math.round(slot.clientWidth * Math.min(2, window.devicePixelRatio || 1))) || 240;
+  ballDraw(ballAngle, size);
+  if (REDUCED || ballRunning) return;
+  ballRunning = true; ballLast = performance.now();
+  requestAnimationFrame(ballLoop);
+}
+function putBallInJaws() {
+  const out = document.createElement('canvas');
+  out.width = out.height = 128;
+  const g = out.getContext('2d');
+  g.imageSmoothingQuality = 'high';
+  ballDraw(.35, 256);
+  g.drawImage(ballCanvas, 0, 0, 128, 128);
+  const img = '<image x="90" y="150" width="60" height="60" href="' + out.toDataURL('image/png') + '"/>';
+  DAWG = DAWG.replace(BALL_DRAWN, img);
+  document.querySelectorAll('.d-ball').forEach(el => { el.innerHTML = img; });
+}
+function startBall() {
+  try {
+    if (createBall()) { bakeSprite(); putBallInJaws(); ballAngle = .35; mountBall(); }
+  } catch (e) { ballDraw = null; /* The drawn ball stays on screen. */ }
+}
+
+/* ---------- Taps and typing ---------- */
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('button');
+  if (!t) return;
+  const d = t.dataset;
+  if (t.id === 'sign-out') return signOut();
+  if (d.tab) {
+    ui.tab = d.tab; ui.saved = null; ui.error = ''; ui.fx = true;
+    if (d.tab === 'turf' || d.tab === 'season') ui.program = d.tab;
+    render(); window.scrollTo(0, 0); if (d.tab === 'board') refresh(); return;
+  }
+  if (d.prog) { ui.program = d.prog; ui.error = ''; ui.fx = true; return render(); }
+  if (d.player) { ui.current = d.player; ui.saved = null; ui.error = ''; ui.fx = true; return render(); }
+  if (d.min) { ui.form.minutes = +d.min; ui.form.custom = ''; return render(); }
+  if (d.act) { ui.form.activity = d.act; return render(); }
+  if (d.style) { ui.style = d.style; ui.fx = true; return render(); }
+  if (d.lf) { ui.levelFilter = d.lf; ui.fx = true; return render(); }
+  if (d.more) { ui.allDates = true; return render(); }
+  if (d.morerecent) { ui.allRecent = true; return render(); }
+  if (d.turf) return tapTurf(d.turf);
+  if (ui.busy) return;
+  if (d.undo) { const me = S.myPlayers.find(p => p.id === ui.current); if (me) { removeSeason(me, d.undo); render(); } return; }
+  if (d.review) { t.disabled = true; return call('reviewDay', [code, d.p, d.d, d.review], s => { take(s); render(); }); }
+  if (d.prize) { t.disabled = true; return call('setPrize', [code, ui.program, d.prize, +d.n, d.given === '1'], s => { take(s); render(); }); }
+  if (d.import) { ui.imported = null; render(); return call('importRoster', [code], s => { take(s); render(); }); }
+});
+document.addEventListener('toggle', e => {
+  if (e.target.id === 'earlier-days') ui.earlierOpen = e.target.open;
+  if (e.target.id === 'earlier-entries') ui.earlierEntriesOpen = e.target.open;
+}, true);
+document.addEventListener('input', e => {
+  if (e.target.id === 'f-date') ui.form.date = e.target.value;
+  if (e.target.id === 'f-custom') {
+    ui.form.custom = e.target.value.replace(/[^\d]/g, '');
+    if (ui.form.custom !== '') document.querySelectorAll('[data-min]').forEach(b => b.setAttribute('aria-pressed', 'false'));
+  }
+  if (e.target.id === 'code') code = e.target.value;
+});
+document.addEventListener('change', e => {
+  if (e.target.id === 'f-confirm') ui.form.confirm = e.target.checked;
+  if (e.target.id === 'f-hide') call('setHidden', [code, ui.current, e.target.checked], s => { take(s); render(); });
+});
+document.addEventListener('submit', e => {
+  e.preventDefault();
+  if (ui.busy) return;
+  if (e.target.id === 'signin') {
+    code = code.trim().toUpperCase();
+    ui.busy = true; ui.sent = ''; render();
+    return call('signIn', [code], s => { store(x => x.setItem(CODE_KEY, code)); take(s); startSession(); ui.fx = true; render(); });
+  }
+  if (e.target.id === 'getcode') {
+    const email = (document.getElementById('email').value || '').trim();
+    if (!email) { ui.sent = 'Type the email you registered with.'; return render(); }
+    ui.sent = 'Sending...'; ui.error = ''; render();
+    return call('emailMyCode', [email], msg => { ui.sent = msg; render(); });
+  }
+  if (e.target.id === 'log') {
+    const f = ui.form, minutes = f.custom !== '' ? parseInt(f.custom, 10) : f.minutes;
+    const lastDay = S.today < S.season.end ? S.today : S.season.end;
+    const missing = !/^\d{4}-\d{2}-\d{2}$/.test(f.date || '') || f.date < S.season.start || f.date > lastDay ? 'Choose a date from ' + fmtDate(S.season.start) + ' through ' + (lastDay === S.today ? 'today' : fmtDate(lastDay)) + '.'
+      : !minutes ? 'Choose how long they practiced.' : minutes > 480 ? 'One entry can be from 1 minute up to 8 hours.'
+      : !f.activity ? 'Choose what they worked on.' : !f.confirm ? 'Check the box to confirm the time.' : '';
+    if (missing) { ui.error = missing; return render(); }
+    const me = S.myPlayers.find(p => p.id === ui.current);
+    if (!me) return;
+    addSeason(me, { id: newId(), playerId: me.id, date: f.date, minutes, activity: f.activity, confirm: true });
+    ui.form = blankForm(f.date);
+    render(); window.scrollTo(0, 0);
+  }
+});
+
+document.getElementById('brand-dog').innerHTML = DAWG;
+const savedCode = store(s => s.getItem(CODE_KEY));
+if (savedCode) {
+  code = savedCode; ui.busy = true; render();
+  call('signIn', [code], s => { take(s); startSession(); ui.fx = true; render(); });
+  // An old code falls back to the sign-in form, with the error shown there.
+} else render();
+setTimeout(startBall, 40);
+</script>
+</body>
+</html>
