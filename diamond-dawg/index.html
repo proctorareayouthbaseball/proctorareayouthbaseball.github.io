@@ -804,7 +804,7 @@ function viewLeads() {
   </section>
   <section class="card"><h2>Families and players</h2>
     <p class="sub">${S.roster.players} players from ${S.roster.families} families.${S.roster.noLevel ? ` ${S.roster.noLevel} players have no level yet: fill it in on the Players tab.` : ''}</p>
-    <p class="sub small">To add new registrations: in the Sheet, File > Import the Crossbar CSV as a new tab, then press the button. Only new players and parents are added, and each parent gets a code they can request from the sign-in screen.</p>
+    <p class="sub small">To add new registrations: export them from Crossbar as a CSV. In the <b>Diamond Dawg Tracker</b> sheet (not PAYB People &amp; Codes), choose File &gt; Import &gt; Upload &gt; Insert new sheet. Then press the button below. New kids go on the Players tab, and each new parent is added to PAYB People &amp; Codes with a code they can get from "Email me my code" on the sign-in screen. The sheet's Read me tab has the details.</p>
     ${imp ? `<div class="notice" role="status"><strong>Import done.</strong><span>${imp.added} new players, ${imp.newFamilies} new parent codes${imp.familiesMarked ? `, ${imp.familiesMarked} existing people marked as families` : ''}${imp.updated ? `, ${imp.updated} players updated` : ''}${imp.noLevel ? `. ${imp.noLevel} new players need a level` : ''}.</span></div>` : ''}
     <button class="btn" data-import="1"${ui.busy ? ' disabled' : ''}>${ui.busy ? 'Working...' : 'Import new registrations'}</button>
   </section>`;
