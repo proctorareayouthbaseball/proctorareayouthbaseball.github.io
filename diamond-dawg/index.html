@@ -413,6 +413,7 @@ function take(state) {
   if (!ui.program) ui.program = S.defaultProgram || 'turf';
   if (S.role === 'lead' && ['board', 'leads'].indexOf(ui.tab) < 0) ui.tab = 'board';
   if (S.role === 'family' && ['turf', 'season', 'board'].indexOf(ui.tab) < 0) ui.tab = S.defaultProgram || 'turf';
+  if (S.role === 'family' && ui.tab === 'turf' && !anyTurf()) ui.tab = 'season';
   if (S.role === 'family' && !(S.myPlayers || []).some(p => p.id === ui.current)) ui.current = S.myPlayers[0] && S.myPlayers[0].id;
   if (!ui.levelFilter) { const me = S.myPlayers && S.myPlayers.find(p => p.level); ui.levelFilter = me ? me.level : S.levels[0]; }
   if (!ui.form.date) ui.form.date = S.today < S.season.end ? S.today : S.season.end;
@@ -511,9 +512,18 @@ function viewNoPlayers() {
   return `<section class="card"><h1>No players yet</h1><p class="sub">Your code works, but no players are linked to your email yet. Players are added from Crossbar registrations, so check back after you register, or contact the Diamond Dawg leads.</p></section>`;
 }
 
+// Turf time is only for Minors, Majors and Modified; Big Bat and Coach Pitch families only see in-season.
+function anyTurf() { return (S.myPlayers || []).some(p => p.turf); }
+function turfLevelsText() { const l = S.programs.turf.ageLevels; return l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1]; }
 function viewTurf() {
   if (!S.myPlayers.length) return viewNoPlayers();
   const me = S.myPlayers.find(p => p.id === ui.current);
+  if (!me.turf) return `<section class="card">
+    ${S.myPlayers.length > 1 ? `<div class="seg" role="group" aria-label="Choose your player">${S.myPlayers.map(p => `<button data-player="${esc(p.id)}" aria-pressed="${p.id === ui.current}">${esc(p.name)}</button>`).join('')}</div>` : ''}
+    <h1>Turf time is for ${esc(turfLevelsText())}</h1>
+    <p class="sub">${esc(me.name)}${me.level ? ' plays ' + esc(me.level) : "'s level isn't set yet"}, so there's no turf time to check off. In-season practice time still counts toward prizes.</p>
+    <button class="btn primary" data-tab="season">Go to in-season</button>
+  </section>`;
   const open = S.sessions.filter(s => s.open), soon = S.sessions.filter(s => !s.open);
   const days = [];
   open.forEach(s => { let d = days.find(x => x.date === s.date); if (!d) days.push(d = { date: s.date, list: [] }); d.list.push(s); });
@@ -748,8 +758,10 @@ function boardBody() {
       <div class="names">${g.map(x => `<span class="${x.mine ? 'mine' : ''}">${esc(x.name)}</span>`).join('') || '<span>No one yet</span>'}</div></div>`; }).join('');
   }
   if (ui.style === 'all') return rankedBoard(ranked(board).slice(0, 15), true);
-  return `<div class="seg" role="group" aria-label="Choose a level">${S.levels.map(l => `<button data-lf="${esc(l)}" aria-pressed="${ui.levelFilter === l}">${esc(l)}</button>`).join('')}</div>
-    ${rankedBoard(ranked(board.filter(p => p.level === ui.levelFilter)), false)}`;
+  const lv = P().ageLevels || S.levels;
+  const lf = lv.indexOf(ui.levelFilter) >= 0 ? ui.levelFilter : lv[0];
+  return `<div class="seg" role="group" aria-label="Choose a level">${lv.map(l => `<button data-lf="${esc(l)}" aria-pressed="${lf === l}">${esc(l)}</button>`).join('')}</div>
+    ${rankedBoard(ranked(board.filter(p => p.level === lf)), false)}`;
 }
 function viewBoard() {
   const p = P(), R = PROG[ui.program];
@@ -817,7 +829,7 @@ function render() {
   document.getElementById('tabs').hidden = !signedIn;
   main.className = fx ? 'fx' : '';
   if (!signedIn) { main.innerHTML = viewSignIn(); ui.fx = false; mountBall(); return; }
-  const tabs = S.role === 'lead' ? [['board', 'Leaderboard'], ['leads', 'Program']] : [['turf', 'Turf time'], ['season', 'In-season'], ['board', 'Leaderboard']];
+  const tabs = S.role === 'lead' ? [['board', 'Leaderboard'], ['leads', 'Program']] : [['turf', 'Turf time'], ['season', 'In-season'], ['board', 'Leaderboard']].filter(t => t[0] !== 'turf' || anyTurf());
   document.getElementById('tabs-in').innerHTML = tabs.map(([k, l]) => `<button data-tab="${k}"${ui.tab === k ? ' aria-current="page"' : ''}>${ICONS[k]}${l}</button>`).join('');
   main.innerHTML = ui.tab === 'turf' ? viewTurf() : ui.tab === 'season' ? viewSeason() : ui.tab === 'board' ? viewBoard() : viewLeads();
   if ((ui.tab === 'turf' || ui.tab === 'season') && S.myPlayers.length) {
