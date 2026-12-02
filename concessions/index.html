@@ -15,8 +15,10 @@
       if (name === 'withFailureHandler') return function (f) { return runner(ok, f); };
       return function () {
         var args = Array.prototype.slice.call(arguments);
-        fetch(API_URL, { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: name, args: args }) })
-          .then(function (r) { return r.json(); })
+        var ctl = window.AbortController ? new AbortController() : null;
+        var timer = ctl && setTimeout(function () { ctl.abort(); }, 120000);
+        fetch(API_URL, { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: name, args: args }), signal: ctl ? ctl.signal : undefined })
+          .then(function (r) { clearTimeout(timer); return r.json(); })
           .then(function (d) { if (d.ok) { if (ok) ok(d.result); } else if (fail) fail(new Error(d.error)); })
           .catch(function () { if (fail) fail(new Error('Could not reach the Concessions app. Check your connection and try again.')); });
       };
