@@ -15,12 +15,24 @@
       if (name === 'withFailureHandler') return function (f) { return runner(ok, f); };
       return function () {
         var args = Array.prototype.slice.call(arguments);
-        var ctl = window.AbortController ? new AbortController() : null;
-        var timer = ctl && setTimeout(function () { ctl.abort(); }, 120000);
-        fetch(API_URL, { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: name, args: args }), signal: ctl ? ctl.signal : undefined })
-          .then(function (r) { clearTimeout(timer); return r.json(); })
-          .then(function (d) { if (d.ok) { if (ok) ok(d.result); } else if (fail) fail(new Error(d.error)); })
-          .catch(function () { if (fail) fail(new Error('Could not reach the Concessions app. Check your connection and try again.')); });
+        // Google's answer sometimes never arrives (seen Dec 2026). Calls that only read try once more after 30 seconds;
+        // saves wait longer and never repeat, so a receipt can't be saved twice.
+        var readOnly = ['signIn', 'getState', 'getPhoto'].indexOf(name) >= 0;
+        var wait = readOnly ? 30000 : name === 'readReceipt' ? 120000 : 90000;
+        function attempt(left) {
+          var ctl = window.AbortController ? new AbortController() : null;
+          var timer = ctl && setTimeout(function () { ctl.abort(); }, wait);
+          fetch(API_URL, { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: name, args: args }), signal: ctl ? ctl.signal : undefined })
+            .then(function (r) { return r.json(); })
+            .then(function (d) { clearTimeout(timer); if (d.ok) { if (ok) ok(d.result); } else if (fail) fail(new Error(d.error)); })
+            .catch(function () {
+              clearTimeout(timer);
+              if (left > 0) return attempt(left - 1);
+              if (fail) fail(new Error(readOnly ? 'Could not reach the Concessions app. Check your connection and try again.'
+                : 'The app did not answer in time. Check the list before trying again, in case it went through.'));
+            });
+        }
+        attempt(readOnly ? 1 : 0);
       };
     } });
   }
