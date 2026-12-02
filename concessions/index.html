@@ -250,6 +250,15 @@ table.items .buy { display: inline-block; margin: 0 4px 4px 0; padding: 1px 7px;
 table.items .buy.rtn { background: var(--warn-soft); color: var(--warn); }
 table.items .new { font-size: 12px; color: var(--warn); }
 table.items tfoot td { font-weight: 700; border-top: 2px solid var(--line-hi); }
+table.items .buy.prev { background: none; border: 1px dashed var(--line-hi); color: var(--muted); }
+table.items .prev-label { display: inline-block; font-size: 12px; color: var(--muted); margin: 2px 6px 4px 0; }
+table.items td.prev-qty { color: var(--muted); }
+.yr-table { width: 100%; border-collapse: collapse; font-size: 15px; }
+.yr-table th, .yr-table td { padding: 8px 6px; text-align: right; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.yr-table th { font-size: 13px; color: var(--muted); font-weight: 600; }
+.yr-table th:first-child, .yr-table td:first-child { text-align: left; }
+.yr-table tr.now td { color: var(--volt); font-weight: 700; }
+.yr-table .src { display: block; font-size: 12px; color: var(--muted); font-weight: 400; }
 @media print {
   .bg, .topbar, .test-note, .dir-tabs, .no-print { display: none !important; }
   body, main, .card { background: #fff !important; color: #000 !important; box-shadow: none !important; border: 0 !important; }
@@ -303,7 +312,7 @@ const dlg = document.getElementById('dlg');
 let code = '';
 let S = null;
 let lastView = '';
-const ui = { stage: 'start', busy: false, error: '', note: '', draft: null, savedId: null, dirEvent: 'All', dirStand: 'All', dirTab: 'report', itemQuery: '', itemShowAll: false, itemSort: 'name', itemSortDir: 'asc' };
+const ui = { stage: 'start', busy: false, error: '', note: '', draft: null, savedId: null, dirEvent: 'All', dirStand: 'All', dirTab: 'report', dirYear: '', itemQuery: '', itemShowAll: false, itemShowPrev: false, itemSort: 'name', itemSortDir: 'asc' };
 
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const money = c => (c < 0 ? '-' : '') + '$' + (Math.abs(c) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -329,6 +338,38 @@ function allocate(r) {
 const shortDate = d => { const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(d || ''); return m ? (+m[1]) + '/' + (+m[2]) : '?'; };
 const catalogFor = name => { const k = String(name).trim().toLowerCase(); return S.catalog.find(c => c.item.toLowerCase() === k); };
 const initials = n => String(n || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+
+/* Seasons. Each year's numbers come from the app's own receipts, or, for a year the app has none for,
+   from the History tabs in the spreadsheet (copied from Jen's old purchase sheets). */
+const yearOf = d => String(d || '').slice(0, 4);
+const hist = () => (S && S.history) || { items: [], receipts: [] };
+const appHasYear = y => S.receipts.some(r => yearOf(r.date) === y);
+function dirYears() {
+  const ys = new Set([...S.receipts.map(r => yearOf(r.date)), ...hist().receipts.map(r => r.year), ...hist().items.map(r => r.year)].filter(y => /^\d{4}$/.test(y)));
+  if (!ys.size) ys.add(yearOf(S.today));
+  return [...ys].sort().reverse();
+}
+function curYear() {
+  const ys = dirYears();
+  if (!ys.includes(ui.dirYear)) ui.dirYear = ys[0];
+  return ui.dirYear;
+}
+const fromHistory = y => hist().receipts.some(r => r.year === y);
+const itemsFromHistory = y => hist().items.some(i => i.year === y);
+function yearReceipts(y) {
+  return S.receipts.filter(r => yearOf(r.date) === y).concat(hist().receipts.filter(r => r.year === y).map((h, n) => ({
+    id: 'H' + y + '-' + n, date: h.date, store: h.store, stand: h.stand || 'Not recorded', event: h.event || 'Not recorded', boughtBy: '', pay: 'card',
+    total: h.total, tax: 0, reimbursed: false, reviewed: true, unsure: [], hasPhoto: false, items: [], note: h.note, hist: true
+  })));
+}
+/* Item lines for a season. The old item sheet did not record stand or event, so its lines always count for the whole season. */
+const filtersOn = () => ui.dirEvent !== 'All' || ui.dirStand !== 'All';
+function linesFor(y) {
+  const app = S.receipts.filter(r => yearOf(r.date) === y && (ui.dirEvent === 'All' || r.event === ui.dirEvent))
+    .flatMap(r => r.items.map(i => ({ date: r.date, name: i.name, cat: i.cat, qty: i.qty, amount: i.amount, who: initials(r.boughtBy), stand: lineStand(r, i), event: r.event })))
+    .filter(l => ui.dirStand === 'All' || l.stand === ui.dirStand);
+  return app.concat(hist().items.filter(i => i.year === y).map(i => ({ date: i.date, name: i.name, cat: i.cat, qty: i.qty, amount: 0, who: i.who, stand: '', event: '', hist: true })));
+}
 
 const ICON_CAMERA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg>';
 const ICON_PHOTO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 9"/></svg>';
@@ -495,14 +536,31 @@ function viewReview() {
 function tiles(a) {
   return `<div class="tiles">${a.map(([v, l, w]) => `<div class="tile${w ? ' warn' : ''}"><b>${v}</b><span>${esc(l)}</span></div>`).join('')}</div>`;
 }
+/* Spending per season, split by event, so this year can be read against last year. Follows the Where filter. */
+function yearCompareHtml() {
+  const ys = dirYears();
+  if (ys.length < 2) return '';
+  const one = ui.dirStand !== 'All';
+  const sum = (rs, ev) => rs.filter(r => !ev || r.event === ev).reduce((a, r) => a + (one ? (allocate(r)[ui.dirStand] || 0) : r.total), 0);
+  const unknownStand = one && ys.some(y => yearReceipts(y).some(r => r.hist && r.stand === 'Not recorded'));
+  return `<section class="card"><h2>Season by season</h2>
+    <p class="sub">Spent after returns${one ? ' for ' + esc(ui.dirStand) : ''}. Years marked "old sheet" include Jen's purchase log, copied into the History receipts tab.</p>
+    <table class="yr-table"><thead><tr><th>Season</th>${S.events.map(e => `<th>${esc(e)}</th>`).join('')}<th>Total</th></tr></thead>
+    <tbody>${ys.map(y => { const rs = yearReceipts(y); return `<tr class="${y === curYear() ? 'now' : ''}"><td>${y}${fromHistory(y) ? '<span class="src">old sheet</span>' : ''}</td>${S.events.map(e => `<td>${rs.some(r => r.event === e) ? money(sum(rs, e)) : '-'}</td>`).join('')}<td>${rs.length ? money(sum(rs)) : '-'}</td></tr>`; }).join('')}</tbody></table>
+    ${unknownStand ? '<p class="sub">Some old receipts did not say which stand they were for, so they only count under All stands.</p>' : ''}
+  </section>`;
+}
 function viewDirector() {
-  const inEvent = ui.dirEvent === 'All' ? S.receipts : S.receipts.filter(r => r.event === ui.dirEvent);
+  const y = curYear(), old = fromHistory(y);
+  const season = yearReceipts(y);
+  const inEvent = ui.dirEvent === 'All' ? season : season.filter(r => r.event === ui.dirEvent);
   const one = ui.dirStand !== 'All';
   const rs = one ? inEvent.filter(r => r.stand === ui.dirStand || r.items.some(i => lineStand(r, i) === ui.dirStand)) : inEvent;
   const share = r => one ? (allocate(r)[ui.dirStand] || 0) : r.total;
   const total = rs.reduce((a, r) => a + share(r), 0);
   const returned = rs.reduce((a, r) => a + (r.total < 0 ? share(r) : 0), 0);
-  const byStand = S.stands.map(s => [s, inEvent.reduce((a, r) => a + (allocate(r)[s] || 0), 0)]);
+  const standList = inEvent.some(r => r.stand === 'Not recorded') ? [...S.stands, 'Not recorded'] : S.stands;
+  const byStand = standList.map(s => [s, inEvent.reduce((a, r) => a + (allocate(r)[s] || 0), 0)]);
   const max = Math.max(1, ...byStand.map(x => x[1]));
 
   // One row per item: quantity bought minus returned, where it went, and each date, like the old purchases sheet.
@@ -527,11 +585,13 @@ function viewDirector() {
       <div class="hist">${it.hist.map(h => `<span class="${h.rtn ? 'rtn' : ''}">${esc(h.text)}</span>`).join('')}</div></div></details>`;
   };
   return `${dirTabs()}
-  <section class="card total-hero"><h1>Director report</h1><p class="sub">What was bought, where it went, and when.</p>
+  <section class="card total-hero"><h1>Director report${dirYears().length > 1 ? ' · ' + y : ''}</h1><p class="sub">What was bought, where it went, and when.</p>
     <div><div class="big" data-count="${total}">${money(total)}</div><div class="lbl">Spent after returns${returned ? ` (${money(-returned)} returned)` : ''}</div></div>
     ${dirFilters()}
+    ${old ? `<div class="notice">${y} includes Jen's old purchase log (the History receipts tab). Those receipts have no photos or item lines; item counts for ${y} are on the Item sheet tab.</div>` : ''}
   </section>
   ${tiles([[rs.length, 'Receipts'], [rs.filter(needsLook).length, 'Need a second look', rs.some(needsLook)]])}
+  ${yearCompareHtml()}
   ${one ? '' : `<section class="card"><h2>Spending by stand</h2>
     <div class="bars">${byStand.map(([s, v]) => `<div class="bar-row"><span>${esc(s)}</span><span class="money">${money(v)}</span><div class="bar"><i style="width:${(Math.max(0, v) / max * 100).toFixed(1)}%"></i></div></div>`).join('')}</div>
   </section>`}
@@ -548,38 +608,48 @@ function dirTabs() {
   return `<div class="seg dir-tabs" role="group" aria-label="Director views">${[['report', 'Report'], ['items', 'Item sheet']].map(([k, l]) => `<button data-dtab="${k}" aria-pressed="${ui.dirTab === k}">${l}</button>`).join('')}</div>`;
 }
 function dirFilters() {
-  return `<div class="filter-label">When</div>
+  const ys = dirYears();
+  return `${ys.length > 1 ? `<div class="filter-label">Season</div>
+    <div class="seg" role="group" aria-label="Choose a season">${ys.map(y => `<button data-dir-year="${y}" aria-pressed="${curYear() === y}">${y}</button>`).join('')}</div>` : ''}
+    <div class="filter-label">When</div>
     <div class="seg" role="group" aria-label="Filter by event">${['All', ...S.events].map(e => `<button data-dir="${esc(e)}" aria-pressed="${ui.dirEvent === e}">${e === 'All' ? 'Whole season' : esc(e)}</button>`).join('')}</div>
     <div class="filter-label">Where</div>
     <div class="seg" role="group" aria-label="Filter by stand">${['All', ...S.stands].map(e => `<button data-dir-stand="${esc(e)}" aria-pressed="${ui.dirStand === e}">${e === 'All' ? 'All stands' : esc(e)}</button>`).join('')}</div>`;
 }
 /* One row per item: every item on the Catalog tab, plus anything bought that is not on it yet. */
+// Last season, when there are item counts to compare with (2025 only has Classic receipt totals, no items).
+const prevYear = () => { const p = String(+curYear() - 1); return itemsFromHistory(p) || S.receipts.some(r => yearOf(r.date) === p && r.items.length) ? p : ''; };
 function itemSheetRows() {
-  const inEvent = ui.dirEvent === 'All' ? S.receipts : S.receipts.filter(r => r.event === ui.dirEvent);
   const one = ui.dirStand !== 'All';
   const rows = {};
   const keyOf = n => String(n).trim().toLowerCase();
-  S.catalog.forEach(c => {
-    rows[keyOf(c.item)] = { name: c.item, cat: c.group, onList: true, packageCost: c.packageCost, unitCost: c.unitCost, sellingPrice: c.sellingPrice, qty: 0, spent: 0, buys: [], lastDate: '' };
+  const blank = (name, cat, onList, c) => ({ name, cat, onList, packageCost: c ? c.packageCost : 0, unitCost: c ? c.unitCost : 0, sellingPrice: c ? c.sellingPrice : 0, qty: 0, spent: 0, buys: [], lastDate: '', prevQty: 0, prevBuys: [] });
+  S.catalog.forEach(c => { rows[keyOf(c.item)] = blank(c.item, c.group, true, c); });
+  const chip = l => `${l.qty < 0 ? 'RTN ' : ''}${Math.abs(l.qty)} on ${shortDate(l.date)}${l.who ? ' (' + l.who + ')' : ''}`;
+  [...linesFor(curYear())].sort((a, b) => a.date.localeCompare(b.date)).forEach(l => {
+    const k = keyOf(l.name);
+    const row = rows[k] = rows[k] || blank(l.name, l.cat, false);
+    row.qty += l.qty; row.spent += l.amount; row.lastDate = l.date;
+    const what = chip(l);
+    row.buys.push({ rtn: l.qty < 0, text: what + (one || !l.stand ? '' : ' ' + l.stand), plain: what + (l.stand ? ' ' + l.stand : '') });
   });
-  [...inEvent].sort((a, b) => a.date.localeCompare(b.date)).forEach(r => r.items.forEach(i => {
-    const st = lineStand(r, i);
-    if (one && st !== ui.dirStand) return;
-    const k = keyOf(i.name);
-    const row = rows[k] = rows[k] || { name: i.name, cat: i.cat, onList: false, packageCost: 0, unitCost: 0, sellingPrice: 0, qty: 0, spent: 0, buys: [], lastDate: '' };
-    row.qty += i.qty; row.spent += i.amount; row.lastDate = r.date;
-    const what = `${i.qty < 0 ? 'RTN ' : ''}${Math.abs(i.qty)} on ${shortDate(r.date)} (${initials(r.boughtBy)})`;
-    row.buys.push({ rtn: i.qty < 0, text: what + (one ? '' : ' ' + st), plain: what + ' ' + st });
-  }));
+  const p = prevYear();
+  if (p) [...linesFor(p)].sort((a, b) => a.date.localeCompare(b.date)).forEach(l => {
+    const k = keyOf(l.name);
+    const row = rows[k] = rows[k] || blank(l.name, l.cat, false);
+    row.prevQty += l.qty;
+    row.prevBuys.push({ rtn: l.qty < 0, text: chip(l) + (one || !l.stand ? '' : ' ' + l.stand) });
+  });
   return Object.values(rows);
 }
 function itemSheetFiltered() {
   const q = (ui.itemQuery || '').trim().toLowerCase();
-  const list = itemSheetRows().filter(r => (ui.itemShowAll || r.buys.length) && (!q || r.name.toLowerCase().includes(q) || String(r.cat).toLowerCase().includes(q)));
+  const list = itemSheetRows().filter(r => (ui.itemShowAll || r.buys.length || r.prevBuys.length) && (!q || r.name.toLowerCase().includes(q) || String(r.cat).toLowerCase().includes(q)));
   const dir = ui.itemSortDir === 'asc' ? 1 : -1;
   const by = {
     name: (a, b) => a.name.localeCompare(b.name) * dir,
     qty: (a, b) => (a.qty - b.qty) * dir || a.name.localeCompare(b.name),
+    prev: (a, b) => (a.prevQty - b.prevQty) * dir || a.name.localeCompare(b.name),
     spent: (a, b) => (a.spent - b.spent) * dir || a.name.localeCompare(b.name),
     last: (a, b) => a.lastDate.localeCompare(b.lastDate) * dir || a.name.localeCompare(b.name)
   };
@@ -590,18 +660,22 @@ function itemTableHtml() {
   const cats = [...S.categories, ...new Set(list.map(r => r.cat).filter(c => !S.categories.includes(c)))];
   const sortTh = (key, label) => `<th aria-sort="${ui.itemSort === key ? (ui.itemSortDir === 'asc' ? 'ascending' : 'descending') : 'none'}"><button data-isort="${key}">${label}</button></th>`;
   const cell = c => c ? money(c) : '';
+  const p = prevYear(), old = itemsFromHistory(curYear()) && !appHasYear(curYear());
+  const n = p ? 8 : 7;
+  const chips = list => list.map(b => `<span class="buy${b.rtn ? ' rtn' : ''}">${esc(b.text)}</span>`).join('');
+  const prevChips = r => ui.itemShowPrev && p && r.prevBuys.length ? `<div><span class="prev-label">${p}:</span>${r.prevBuys.map(b => `<span class="buy prev${b.rtn ? ' rtn' : ''}">${esc(b.text)}</span>`).join('')}</div>` : '';
   const line = r => `<tr class="${r.buys.length ? '' : 'zero'}"><td>${esc(r.name)}${r.onList ? '' : ' <span class="new">not on item list</span>'}</td>
-    <td>${cell(r.packageCost)}</td><td>${cell(r.unitCost)}</td><td>${cell(r.sellingPrice)}</td><td><b>${r.qty}</b></td><td>${r.spent ? money(r.spent) : ''}</td>
-    <td class="buys">${r.buys.map(b => `<span class="buy${b.rtn ? ' rtn' : ''}">${esc(b.text)}</span>`).join('')}</td></tr>`;
+    <td>${cell(r.packageCost)}</td><td>${cell(r.unitCost)}</td><td>${cell(r.sellingPrice)}</td><td><b>${r.qty}</b></td>${p ? `<td class="prev-qty">${r.prevBuys.length ? r.prevQty : ''}</td>` : ''}<td>${r.spent ? money(r.spent) : ''}</td>
+    <td class="buys">${chips(r.buys)}${prevChips(r)}</td></tr>`;
   // Grouped by category when sorted by item name, the way the old sheet was laid out; one list otherwise.
   const body = ui.itemSort === 'name'
-    ? cats.map(c => { const g = list.filter(r => r.cat === c); return g.length ? `<tr class="cat"><td>${esc(c)}</td><td colspan="4"></td><td>${money(g.reduce((a, r) => a + r.spent, 0))}</td><td></td></tr>${g.map(line).join('')}` : ''; }).join('')
+    ? cats.map(c => { const g = list.filter(r => r.cat === c); return g.length ? `<tr class="cat"><td>${esc(c)}</td><td colspan="${p ? 5 : 4}"></td><td>${old ? '' : money(g.reduce((a, r) => a + r.spent, 0))}</td><td></td></tr>${g.map(line).join('')}` : ''; }).join('')
     : list.map(line).join('');
   const spent = list.reduce((a, r) => a + r.spent, 0);
   return `<table class="items">
-    <thead><tr>${sortTh('name', 'Item')}<th>Pack cost</th><th>Unit cost</th><th>Sells for</th>${sortTh('qty', 'Bought (returns taken off)')}${sortTh('spent', 'Spent')}${sortTh('last', 'Quantity / date bought')}</tr></thead>
-    <tbody>${body || '<tr><td colspan="7">Nothing matches.</td></tr>'}</tbody>
-    <tfoot><tr><td>${list.length} ${list.length === 1 ? 'item' : 'items'}</td><td colspan="4"></td><td>${money(spent)}</td><td></td></tr></tfoot>
+    <thead><tr>${sortTh('name', 'Item')}<th>Pack cost</th><th>Unit cost</th><th>Sells for</th>${sortTh('qty', `Bought in ${curYear()} (returns taken off)`)}${p ? sortTh('prev', `Bought in ${p}`) : ''}${sortTh('spent', 'Spent')}${sortTh('last', 'Quantity / date bought')}</tr></thead>
+    <tbody>${body || `<tr><td colspan="${n}">Nothing matches.</td></tr>`}</tbody>
+    <tfoot><tr><td>${list.length} ${list.length === 1 ? 'item' : 'items'}</td><td colspan="${p ? 5 : 4}"></td><td>${old ? '' : money(spent)}</td><td></td></tr></tfoot>
   </table>`;
 }
 function viewItemSheet() {
@@ -609,26 +683,38 @@ function viewItemSheet() {
   <section class="card"><h1>Item sheet</h1>
     <p class="sub">Every item, with what was bought and when, like the old purchases spreadsheet. Returns are taken off. Prices come from the Catalog tab in the spreadsheet, and initials show who bought it. Tap a column name to sort.</p>
     <div class="no-print">${dirFilters()}</div>
+    ${itemSheetNote()}
     <div class="sheet-tools no-print">
       <input type="search" id="item-search" placeholder="Find an item" aria-label="Find an item" value="${esc(ui.itemQuery || '')}">
       <label><input type="checkbox" id="item-all"${ui.itemShowAll ? ' checked' : ''}> Show items not bought yet</label>
+      ${prevYear() ? `<label><input type="checkbox" id="item-prev"${ui.itemShowPrev ? ' checked' : ''}> Show ${prevYear()} dates</label>` : ''}
       <button class="btn small-btn" id="item-csv">Download for Excel</button>
       <button class="btn small-btn" id="item-print">Print</button>
     </div>
     <div class="sheet-wrap" id="item-table">${itemTableHtml()}</div>
   </section>`;
 }
+/* Explains where an old season's numbers come from, and that the old sheet can't be split by stand or event. */
+function itemSheetNote() {
+  const y = curYear(), p = prevYear();
+  const notes = [];
+  if (itemsFromHistory(y)) notes.push(`${y} includes Jen's old item sheet (the History items tab), which has quantities and dates but no amounts spent.`);
+  const oldIn = [y, p].filter(x => x && itemsFromHistory(x));
+  if (filtersOn() && oldIn.length) notes.push(`The old item sheet does not say which stand or event each purchase was for, so ${oldIn.join(' and ')} always shows the whole season.`);
+  return notes.length ? `<div class="notice no-print">${notes.map(esc).join(' ')}</div>` : '';
+}
 function downloadItemSheet() {
   const list = itemSheetFiltered();
+  const p = prevYear();
   const most = Math.max(0, ...list.map(r => r.buys.length));
   const q = v => { const s = String(v == null ? '' : v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   const dollars = c => c ? (c / 100).toFixed(2) : '';
-  const head = ['Category', 'Item', 'Package cost', 'Unit cost', 'Selling price', 'Total purchased (returns deducted)', 'Spent', ...Array.from({ length: most }, () => 'QTY / date purchased')];
-  const lines = [head, ...list.map(r => [r.cat, r.name, dollars(r.packageCost), dollars(r.unitCost), dollars(r.sellingPrice), r.qty, dollars(r.spent), ...r.buys.map(b => b.plain)])];
+  const head = ['Category', 'Item', 'Package cost', 'Unit cost', 'Selling price', `Total purchased ${curYear()} (returns deducted)`, ...(p ? [`Total purchased ${p}`] : []), 'Spent', ...Array.from({ length: most }, () => 'QTY / date purchased')];
+  const lines = [head, ...list.map(r => [r.cat, r.name, dollars(r.packageCost), dollars(r.unitCost), dollars(r.sellingPrice), r.qty, ...(p ? [r.prevBuys.length ? r.prevQty : ''] : []), dollars(r.spent), ...r.buys.map(b => b.plain)])];
   const csv = lines.map(l => l.map(q).join(',')).join('\r\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-  a.download = `Concessions items ${S.today}${ui.dirStand !== 'All' ? ' ' + ui.dirStand : ''}${ui.dirEvent !== 'All' ? ' ' + ui.dirEvent : ''}.csv`;
+  a.download = `Concessions items ${curYear()} (${S.today})${ui.dirStand !== 'All' ? ' ' + ui.dirStand : ''}${ui.dirEvent !== 'All' ? ' ' + ui.dirEvent : ''}.csv`;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
@@ -699,7 +785,7 @@ function render() {
   else main.innerHTML = S.role === 'director' ? (ui.dirTab === 'items' ? viewItemSheet() : viewDirector()) : viewTreasurer();
   main.classList.toggle('wide', signedIn && S.role === 'director' && ui.dirTab === 'items');
   // Entrance effects only when the screen changes, not on every small update.
-  const view = !signedIn ? 'signin' : S.role + ':' + ui.stage + ':' + ui.dirTab + ':' + ui.dirEvent + ':' + ui.dirStand;
+  const view = !signedIn ? 'signin' : S.role + ':' + ui.stage + ':' + ui.dirTab + ':' + ui.dirYear + ':' + ui.dirEvent + ':' + ui.dirStand;
   if (view !== lastView) {
     lastView = view;
     main.classList.remove('enter');
@@ -784,6 +870,17 @@ function saveDraft() {
   });
 }
 function openReceipt(r) {
+  if (r.hist) {
+    dlg.innerHTML = `<div class="dlg">
+      <div class="dlg-head"><h2>${esc(r.store)}</h2><button class="btn small-btn" id="dlg-close">Close</button></div>
+      <p class="sub">From Jen's old purchase log. There is no photo or item list for it.</p>
+      <dl class="facts">
+        <dt>Date</dt><dd>${fmtDate(r.date)}</dd><dt>Stand</dt><dd>${esc(r.stand)}</dd><dt>For</dt><dd>${esc(r.event)}</dd>
+        <dt>Amount</dt><dd>${money(r.total)}</dd>${r.note ? `<dt>Notes</dt><dd>${esc(r.note)}</dd>` : ''}
+      </dl></div>`;
+    dlg.showModal();
+    return;
+  }
   const lines = r.items.map(i => `<tr><td>${esc(i.name)}${lineStand(r, i) !== r.stand ? ' (' + esc(lineStand(r, i)) + ')' : ''}</td><td>${i.qty}</td><td>${money(i.amount)}</td></tr>`).join('');
   dlg.innerHTML = `<div class="dlg">
     <div class="dlg-head"><h2>${esc(r.store)}</h2><button class="btn small-btn" id="dlg-close">Close</button></div>
@@ -829,7 +926,7 @@ document.addEventListener('click', e => {
   const d = t.dataset;
   if (t.id === 'sign-out') return signOut();
   if (t.id === 'dlg-close') return dlg.close();
-  if (d.open) { const r = S.receipts.find(x => x.id === d.open); if (r) openReceipt(r); return; }
+  if (d.open) { const r = S.receipts.find(x => x.id === d.open) || (S.role === 'director' ? yearReceipts(curYear()).find(x => x.id === d.open) : null); if (r) openReceipt(r); return; }
   if (d.dtab) { ui.dirTab = d.dtab; render(); window.scrollTo(0, 0); return; }
   if (d.isort) {
     if (ui.itemSort === d.isort) ui.itemSortDir = ui.itemSortDir === 'asc' ? 'desc' : 'asc';
@@ -838,6 +935,7 @@ document.addEventListener('click', e => {
   }
   if (t.id === 'item-csv') return downloadItemSheet();
   if (t.id === 'item-print') return window.print();
+  if (d.dirYear) { ui.dirYear = d.dirYear; return render(); }
   if (d.dir) { ui.dirEvent = d.dir; return render(); }
   if (d.dirStand) { ui.dirStand = d.dirStand; return render(); }
   if (d.pick) {
@@ -858,6 +956,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('change', e => {
   if (e.target.id === 'item-all') { ui.itemShowAll = e.target.checked; document.getElementById('item-table').innerHTML = itemTableHtml(); return; }
+  if (e.target.id === 'item-prev') { ui.itemShowPrev = e.target.checked; document.getElementById('item-table').innerHTML = itemTableHtml(); return; }
   if ((e.target.id === 'photo-camera' || e.target.id === 'photo-library') && e.target.files[0]) startPhoto(e.target.files[0]);
 });
 document.addEventListener('input', e => {
