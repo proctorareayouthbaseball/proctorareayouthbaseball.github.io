@@ -631,6 +631,8 @@ function dirFilters() {
 /* One row per item: every item on the Catalog tab, plus anything bought that is not on it yet. */
 // Last season, when there are item counts to compare with (2025 only has Classic receipt totals, no items).
 const prevYear = () => { const p = String(+curYear() - 1); return itemsFromHistory(p) || S.receipts.some(r => yearOf(r.date) === p && r.items.length) ? p : ''; };
+// Last year only shows when the Director ticks "Compare with ...", so picking a season shows just that season.
+const cmpYear = () => ui.itemShowPrev ? prevYear() : '';
 function itemSheetRows() {
   const one = ui.dirStand !== 'All';
   const rows = {};
@@ -656,7 +658,8 @@ function itemSheetRows() {
 }
 function itemSheetFiltered() {
   const q = (ui.itemQuery || '').trim().toLowerCase();
-  const list = itemSheetRows().filter(r => (ui.itemShowAll || r.buys.length || r.prevBuys.length) && (!q || r.name.toLowerCase().includes(q) || String(r.cat).toLowerCase().includes(q)));
+  const cmp = !!cmpYear();
+  const list = itemSheetRows().filter(r => (ui.itemShowAll || r.buys.length || (cmp && r.prevBuys.length)) && (!q || r.name.toLowerCase().includes(q) || String(r.cat).toLowerCase().includes(q)));
   const dir = ui.itemSortDir === 'asc' ? 1 : -1;
   const by = {
     name: (a, b) => a.name.localeCompare(b.name) * dir,
@@ -672,10 +675,10 @@ function itemTableHtml() {
   const cats = [...S.categories, ...new Set(list.map(r => r.cat).filter(c => !S.categories.includes(c)))];
   const sortTh = (key, label) => `<th aria-sort="${ui.itemSort === key ? (ui.itemSortDir === 'asc' ? 'ascending' : 'descending') : 'none'}"><button data-isort="${key}">${label}</button></th>`;
   const cell = c => c ? money(c) : '';
-  const p = prevYear(), old = itemsFromHistory(curYear()) && !appHasYear(curYear());
+  const p = cmpYear(), old = itemsFromHistory(curYear()) && !appHasYear(curYear());
   const n = p ? 8 : 7;
   const chips = list => list.map(b => `<span class="buy${b.rtn ? ' rtn' : ''}">${esc(b.text)}</span>`).join('');
-  const prevChips = r => ui.itemShowPrev && p && r.prevBuys.length ? `<div><span class="prev-label">${p}:</span>${r.prevBuys.map(b => `<span class="buy prev${b.rtn ? ' rtn' : ''}">${esc(b.text)}</span>`).join('')}</div>` : '';
+  const prevChips = r => p && r.prevBuys.length ? `<div><span class="prev-label">${p}:</span>${r.prevBuys.map(b => `<span class="buy prev${b.rtn ? ' rtn' : ''}">${esc(b.text)}</span>`).join('')}</div>` : '';
   const line = r => `<tr class="${r.buys.length ? '' : 'zero'}"><td>${esc(r.name)}${r.onList ? '' : ' <span class="new">not on item list</span>'}</td>
     <td>${cell(r.packageCost)}</td><td>${cell(r.unitCost)}</td><td>${cell(r.sellingPrice)}</td><td><b>${r.qty}</b></td>${p ? `<td class="prev-qty">${r.prevBuys.length ? r.prevQty : ''}</td>` : ''}<td>${r.spent ? money(r.spent) : ''}</td>
     <td class="buys">${chips(r.buys)}${prevChips(r)}</td></tr>`;
@@ -699,7 +702,7 @@ function viewItemSheet() {
     <div class="sheet-tools no-print">
       <input type="search" id="item-search" placeholder="Find an item" aria-label="Find an item" value="${esc(ui.itemQuery || '')}">
       <label><input type="checkbox" id="item-all"${ui.itemShowAll ? ' checked' : ''}> Show items not bought yet</label>
-      ${prevYear() ? `<label><input type="checkbox" id="item-prev"${ui.itemShowPrev ? ' checked' : ''}> Show ${prevYear()} dates</label>` : ''}
+      ${prevYear() ? `<label><input type="checkbox" id="item-prev"${ui.itemShowPrev ? ' checked' : ''}> Compare with ${prevYear()}</label>` : ''}
       <button class="btn small-btn" id="item-csv">Download for Excel</button>
       <button class="btn small-btn" id="item-print">Print</button>
     </div>
@@ -708,7 +711,7 @@ function viewItemSheet() {
 }
 /* Explains where an old season's numbers come from, and that the old sheet can't be split by stand or event. */
 function itemSheetNote() {
-  const y = curYear(), p = prevYear();
+  const y = curYear(), p = cmpYear();
   const notes = [];
   if (itemsFromHistory(y)) notes.push(`${y} includes Jen's old item sheet (the History items tab), which has quantities and dates but no amounts spent.`);
   const oldIn = [y, p].filter(x => x && itemsFromHistory(x));
@@ -717,7 +720,7 @@ function itemSheetNote() {
 }
 function downloadItemSheet() {
   const list = itemSheetFiltered();
-  const p = prevYear();
+  const p = cmpYear();
   const most = Math.max(0, ...list.map(r => r.buys.length));
   const q = v => { const s = String(v == null ? '' : v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   const dollars = c => c ? (c / 100).toFixed(2) : '';
@@ -968,7 +971,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('change', e => {
   if (e.target.id === 'item-all') { ui.itemShowAll = e.target.checked; document.getElementById('item-table').innerHTML = itemTableHtml(); return; }
-  if (e.target.id === 'item-prev') { ui.itemShowPrev = e.target.checked; document.getElementById('item-table').innerHTML = itemTableHtml(); return; }
+  if (e.target.id === 'item-prev') { ui.itemShowPrev = e.target.checked; return render(); }
   if ((e.target.id === 'photo-camera' || e.target.id === 'photo-library') && e.target.files[0]) startPhoto(e.target.files[0]);
 });
 document.addEventListener('input', e => {
