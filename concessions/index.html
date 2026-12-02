@@ -15,24 +15,35 @@
       if (name === 'withFailureHandler') return function (f) { return runner(ok, f); };
       return function () {
         var args = Array.prototype.slice.call(arguments);
-        // Google's answer sometimes never arrives (seen Dec 2026). Calls that only read try once more after 30 seconds;
-        // saves wait longer and never repeat, so a receipt can't be saved twice.
+        // Google's answer sometimes never arrives (Dec 2026: about half of calls hung at times, then fine again).
+        // Calls that only read send a backup request every 12 seconds, up to 4, and use whichever answers first.
+        // Saves go once, wait longer, and never repeat, so a receipt can't be saved twice.
         var readOnly = ['signIn', 'getState', 'getPhoto'].indexOf(name) >= 0;
-        var wait = readOnly ? 30000 : name === 'readReceipt' ? 120000 : 90000;
-        function attempt(left) {
-          var ctl = window.AbortController ? new AbortController() : null;
-          var timer = ctl && setTimeout(function () { ctl.abort(); }, wait);
-          fetch(API_URL, { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: name, args: args }), signal: ctl ? ctl.signal : undefined })
-            .then(function (r) { return r.json(); })
-            .then(function (d) { clearTimeout(timer); if (d.ok) { if (ok) ok(d.result); } else if (fail) fail(new Error(d.error)); })
-            .catch(function () {
-              clearTimeout(timer);
-              if (left > 0) return attempt(left - 1);
-              if (fail) fail(new Error(readOnly ? 'Could not reach the Concessions app. Check your connection and try again.'
-                : 'The app did not answer in time. Check the list before trying again, in case it went through.'));
-            });
+        var body = JSON.stringify({ fn: name, args: args });
+        var done = false, sent = 0, ctls = [];
+        function finish(d, err) {
+          if (done) return;
+          done = true;
+          ctls.forEach(function (c) { if (c) c.abort(); });
+          if (d && d.ok) { if (ok) ok(d.result); }
+          else if (fail) fail(new Error(d ? d.error : err));
         }
-        attempt(readOnly ? 1 : 0);
+        function send() {
+          if (done) return;
+          sent++;
+          var ctl = window.AbortController ? new AbortController() : null;
+          ctls.push(ctl);
+          fetch(API_URL, { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: body, signal: ctl ? ctl.signal : undefined })
+            .then(function (r) { return r.json(); })
+            .then(function (d) { finish(d); })
+            .catch(function () { if (!readOnly) finish(null, 'The app did not answer in time. Check the list before trying again, in case it went through.'); });
+          if (readOnly && sent < 4) setTimeout(send, 12000);
+        }
+        send();
+        setTimeout(function () {
+          finish(null, readOnly ? 'Could not reach the Concessions app. Check your connection and try again.'
+            : 'The app did not answer in time. Check the list before trying again, in case it went through.');
+        }, readOnly ? 60000 : name === 'readReceipt' ? 120000 : 90000);
       };
     } });
   }
